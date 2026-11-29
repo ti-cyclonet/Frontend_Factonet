@@ -19,7 +19,7 @@
           <small>Numeración en uso</small>
           <strong>{{ a.kind === 'DIAN' ? 'Factura electrónica · Resolución DIAN ' + a.resolutionNumber : 'Interna · cuenta de cobro' }}</strong>
           <span>Próxima: <b>{{ a.nextCode || '—' }}</b> · Quedan {{ a.remaining | number }} números
-            <ng-container *ngIf="daysLeft(a) as d"> · La resolución vence en {{ d }} días</ng-container></span>
+            <ng-container *ngIf="daysLeft(a) !== null"> · {{ daysLeft(a) === 0 ? 'La resolución vence hoy' : 'La resolución vence en ' + daysLeft(a) + ' días' }}</ng-container></span>
           <span class="cfg-alert" *ngIf="a.blocked">⚠ {{ a.blocked }} Las facturas no se pueden generar hasta que actives otra numeración.</span>
           <span class="cfg-alert" *ngIf="!a.blocked && (a.remaining <= 50 || (daysLeft(a) ?? 999) <= 30)">⚠ Pide a la DIAN una nueva numeración pronto.</span>
         </div>
@@ -43,6 +43,7 @@
       </div>
       <p class="cfg-muted" *ngIf="form.kind === 'INTERNA'">Para cobrar mientras la DIAN autoriza la numeración. El documento sale como <b>cuenta de cobro</b>, no como factura.</p>
       <p class="cfg-muted" *ngIf="form.kind === 'DIAN'">Copia los datos tal como vienen en la resolución de autorización de numeración de facturación. El documento sale como <b>factura de venta</b>.</p>
+      <p class="cfg-alert" *ngIf="form.kind === 'DIAN'">⚠ FactoNet todavía no envía las facturas a la DIAN (no hay XML ni CUFE). Activa esta numeración solo cuando la transmisión electrónica esté resuelta, o la factura no tendrá validez.</p>
 
       <div class="cfg-grid">
         <label *ngIf="form.kind === 'DIAN'">Número de resolución <input name="rn" [(ngModel)]="form.resolutionNumber" required maxlength="40" placeholder="18764000000000"></label>
