@@ -36,6 +36,10 @@ interface Factura {
   clienteContacto?: string;
   clienteTelefono?: string;
   clienteEmailContacto?: string;
+  clienteTipoDocumento?: string;
+  clienteDireccion?: string;
+  clienteCiudad?: string;
+  clienteRegimen?: string;
   // Datos del contrato
   contratoCode?: string;
   contratoModo?: string;
@@ -192,6 +196,7 @@ export class FacturasComponent implements OnInit, OnDestroy {
       // Buscar todas las propiedades que no son campos base en TODAS las facturas
       const baseFields = ['id', 'numero', 'cliente', 'fechaEmision', 'fechaVencimiento', 'fechaPago', 'total', 'estado', 'operationTypes', 'percentages', 'paymentVoucherUrl', 'rejectionReason',
         'clienteNit', 'clienteTipoPersona', 'clienteEmail', 'clienteContacto', 'clienteTelefono', 'clienteEmailContacto',
+        'clienteTipoDocumento', 'clienteDireccion', 'clienteCiudad', 'clienteRegimen',
         'contratoCode', 'contratoModo', 'contratoPrefijo', 'periodoInicio', 'periodoFin', 'concepto'];
       
       this.facturas.forEach(factura => {
@@ -554,7 +559,7 @@ export class FacturasComponent implements OnInit, OnDestroy {
     y += 12;
     pdf.setDrawColor(200, 200, 200);
     pdf.setFillColor(240, 240, 250);
-    pdf.rect(margin, y, pageW - margin * 2, 30, 'FD');
+    pdf.rect(margin, y, pageW - margin * 2, 36, 'FD');
     y += 6;
     pdf.setFontSize(9);
     pdf.setFont('helvetica', 'bold');
@@ -566,9 +571,21 @@ export class FacturasComponent implements OnInit, OnDestroy {
     pdf.setFont('helvetica', 'normal');
     pdf.text(ajustar(factura.cliente || 'N/A', col2X - (margin + 25) - 4), margin + 25, y);
     pdf.setFont('helvetica', 'bold');
-    pdf.text(factura.clienteTipoPersona === 'J' ? 'NIT:' : 'CC:', col2X, y);
+    const docLabel = (factura.clienteTipoDocumento || (factura.clienteTipoPersona === 'J' ? 'NIT' : 'CC')) + ':';
+    pdf.text(docLabel, col2X, y);
+    // "Pasaporte:" es más ancho que "NIT:": el valor arranca después de la etiqueta
+    const docX = col2X + Math.max(10, pdf.getTextWidth(docLabel) + 2);
     pdf.setFont('helvetica', 'normal');
-    pdf.text(ajustar(factura.clienteNit || 'N/A', rightCol - (col2X + 10) - 3), col2X + 10, y);
+    pdf.text(ajustar(factura.clienteNit || 'N/A', rightCol - docX - 3), docX, y);
+    y += 6;
+    // Dirección y régimen de IVA (Configuración › Datos de facturación en InOut)
+    const direccion = [factura.clienteDireccion, factura.clienteCiudad].filter((x) => !!x && x.trim()).join(', ');
+    pdf.setFont('helvetica', 'bold');
+    pdf.text('Dirección:', margin + 3, y);
+    pdf.text('IVA:', col2X, y);
+    pdf.setFont('helvetica', 'normal');
+    pdf.text(pdf.splitTextToSize(direccion || 'N/A', col2X - (margin + 25) - 4)[0], margin + 25, y);
+    pdf.text(pdf.splitTextToSize(factura.clienteRegimen || 'N/A', rightCol - (col2X + 10) - 3)[0], col2X + 10, y);
     y += 6;
     pdf.setFont('helvetica', 'bold');
     pdf.text('Contacto:', margin + 3, y);
