@@ -1,4 +1,4 @@
-import { ROOT_CONTABILIDAD } from '../../../config/config';
+import { ROOT_CONFIGURATION, ROOT_CONTABILIDAD } from '../../../config/config';
 import { Component, HostListener, OnInit } from '@angular/core';
 import { OptionMenu } from '../../model/option_menu';
 import { CommonModule } from '@angular/common';
@@ -181,6 +181,14 @@ export default class LayoutComponent implements OnInit {
           this.optionsMenu.push({
             id: 'accounting', name: 'accountingFactonet', description: 'Contabilidad', url: '/' + ROOT_CONTABILIDAD,
             icon: 'journal-bookmark', type: 'main_menu', idMPather: null, order: '90', idApplication: this.application?.id ?? '',
+          });
+        }
+
+        // Configuración (numeración de facturas): solo adminFactonet
+        if (userRol === 'adminFactonet' && !this.optionsMenu.some(m => m.url === '/' + ROOT_CONFIGURATION)) {
+          this.optionsMenu.push({
+            id: 'setup', name: 'setupFactonet', description: 'Configuración', url: '/' + ROOT_CONFIGURATION,
+            icon: 'gear-wide-connected', type: 'main_menu', idMPather: null, order: '95', idApplication: this.application?.id ?? '',
           });
         }
 

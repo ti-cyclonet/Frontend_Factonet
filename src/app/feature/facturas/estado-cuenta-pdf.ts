@@ -2,10 +2,14 @@ import jsPDF from 'jspdf';
 import { esLabel } from '../../shared/pipes/es-label.pipe';
 import { diasParaVencer, hoyLocal, resumenCliente, textoVencimiento } from './facturas-resumen';
 
-/** Datos para pagar por transferencia: los mismos del PDF de la factura. */
+/**
+ * Datos para pagar por transferencia: los mismos del PDF de la factura.
+ * Provisional: mientras CycloNet renueva en la Cámara de Comercio y abre su
+ * cuenta empresarial, los pagos van a Nequi a nombre del gerente.
+ */
 export const DATOS_PAGO_CYCLONET = [
-  'Banco: Bancolombia  |  Cuenta de ahorros No. 039-000000-00  |  A nombre de: Cyclonet S. A. S.  |  NIT: 901.515.884-4',
-  'Nequi / Daviplata: 314 414 4986',
+  'Nequi: 314 414 4986  |  A nombre de: Alfredo Mamby Bossa',
+  'Al pagar, reporta el pago en FactoNet adjuntando el comprobante.',
 ];
 
 export interface FacturaEstadoCuenta {

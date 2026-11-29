@@ -40,7 +40,8 @@ export const routes: Routes = [
     { path: ROOT_CONTABILIDAD, component: ContabilidadComponent, canActivate: [() => isAccountingRole(sessionStorage.getItem('user_rol')) || inject(Router).createUrlTree(['/' + ROOT_HOME])] },
     
     // RUTAS DE CONFIGURACIÓN
-    { path: ROOT_CONFIGURATION, component: SetupComponent },
+    // Configuración de FactoNet (numeración de facturas): solo el administrador
+    { path: ROOT_CONFIGURATION, component: SetupComponent, canActivate: [() => sessionStorage.getItem('user_rol') === 'adminFactonet' || inject(Router).createUrlTree(['/' + ROOT_HOME])] },
     { path: ROOT_PARAMETROS, component: ParametrosGlobalesComponent },
     { path: ROOT_PARAMETROS_FACTURAS, component: ParametrosFacturasComponent },
     

@@ -1,13 +1,103 @@
-<div class="title-container">
-    <a href="/setup" class="title-link">
-      <svg viewBox="0 0 16 16">
-        <use xlink:href="./assets/icons/bootstrap-icons.svg#gear-fill"/>
-      </svg>
-      /configuración
-    </a>
-  </div>
-  <div class="card shadow m-3">
-    <div class="card-body">
-      Configuración
+<div class="cfg">
+  <header class="cfg-head">
+    <h2>Configuración</h2>
+    <p>Ajustes de FactoNet para las facturas que emite CycloNet.</p>
+  </header>
+
+  <nav class="cfg-tabs">
+    <button type="button" [class.on]="tab === 'numeracion'" (click)="tab = 'numeracion'">Numeración de facturas</button>
+  </nav>
+
+  <p class="cfg-note" *ngIf="ok">{{ ok }}</p>
+  <p class="cfg-note bad" *ngIf="error">{{ error }}</p>
+
+  <section *ngIf="tab === 'numeracion'" class="cfg-panel">
+    <!-- Qué está usando hoy -->
+    <div class="cfg-current" [class.warn]="active?.blocked">
+      <ng-container *ngIf="active as a; else sinActiva">
+        <div>
+          <small>Numeración en uso</small>
+          <strong>{{ a.kind === 'DIAN' ? 'Factura electrónica · Resolución DIAN ' + a.resolutionNumber : 'Interna · cuenta de cobro' }}</strong>
+          <span>Próxima: <b>{{ a.nextCode || '—' }}</b> · Quedan {{ a.remaining | number }} números
+            <ng-container *ngIf="daysLeft(a) as d"> · La resolución vence en {{ d }} días</ng-container></span>
+          <span class="cfg-alert" *ngIf="a.blocked">⚠ {{ a.blocked }} Las facturas no se pueden generar hasta que actives otra numeración.</span>
+          <span class="cfg-alert" *ngIf="!a.blocked && (a.remaining <= 50 || (daysLeft(a) ?? 999) <= 30)">⚠ Pide a la DIAN una nueva numeración pronto.</span>
+        </div>
+      </ng-container>
+      <ng-template #sinActiva>
+        <div>
+          <small>Numeración en uso</small>
+          <strong>Consecutivo DF (sin resolución DIAN)</strong>
+          <span>Las facturas salen como <b>cuenta de cobro</b> con el consecutivo DF00001, DF00002… hasta que actives una numeración.</span>
+        </div>
+      </ng-template>
+      <button type="button" class="btn btn-primary btn-sm" *ngIf="!showForm" (click)="showForm = true; form = blank()">+ Nueva numeración</button>
     </div>
-  </div>
+
+    <!-- Nueva numeración -->
+    <form class="cfg-form" *ngIf="showForm" (ngSubmit)="save()">
+      <strong>Nueva numeración</strong>
+      <div class="cfg-seg">
+        <button type="button" [class.on]="form.kind === 'INTERNA'" (click)="setKind('INTERNA')">Interna (cuenta de cobro)</button>
+        <button type="button" [class.on]="form.kind === 'DIAN'" (click)="setKind('DIAN')">Resolución DIAN (factura)</button>
+      </div>
+      <p class="cfg-muted" *ngIf="form.kind === 'INTERNA'">Para cobrar mientras la DIAN autoriza la numeración. El documento sale como <b>cuenta de cobro</b>, no como factura.</p>
+      <p class="cfg-muted" *ngIf="form.kind === 'DIAN'">Copia los datos tal como vienen en la resolución de autorización de numeración de facturación. El documento sale como <b>factura de venta</b>.</p>
+
+      <div class="cfg-grid">
+        <label *ngIf="form.kind === 'DIAN'">Número de resolución <input name="rn" [(ngModel)]="form.resolutionNumber" required maxlength="40" placeholder="18764000000000"></label>
+        <label *ngIf="form.kind === 'DIAN'">Fecha de la resolución <input name="rd" type="date" [(ngModel)]="form.resolutionDate" required></label>
+        <label>Prefijo <input name="px" [(ngModel)]="form.prefix" maxlength="4" class="up" placeholder="Sin prefijo"></label>
+        <label>Desde el número <input name="rf" type="number" min="1" [(ngModel)]="form.rangeFrom" required></label>
+        <label>Hasta el número <input name="rt" type="number" min="1" [(ngModel)]="form.rangeTo" required></label>
+        <label>Empezar en <input name="nx" type="number" min="1" [(ngModel)]="form.nextNumber" [placeholder]="'' + (form.rangeFrom || 1)"></label>
+        <label *ngIf="form.kind === 'DIAN'">Vigente desde <input name="vf" type="date" [(ngModel)]="form.validFrom" required></label>
+        <label *ngIf="form.kind === 'DIAN'">Vigente hasta <input name="vt" type="date" [(ngModel)]="form.validTo" required></label>
+        <label>Ceros a la izquierda
+          <select name="dl" [(ngModel)]="form.digitLength">
+            <option [ngValue]="0">Sin ceros (FE1)</option>
+            <option [ngValue]="5">5 dígitos (CC00001)</option>
+            <option [ngValue]="6">6 dígitos</option>
+            <option [ngValue]="8">8 dígitos</option>
+          </select>
+        </label>
+        <label class="wide">Nota interna <input name="nt" [(ngModel)]="form.notes" maxlength="200" placeholder="Opcional"></label>
+      </div>
+
+      <div class="cfg-row">
+        <span class="cfg-preview">La primera factura saldrá como <b>{{ preview }}</b></span>
+        <label class="cfg-check"><input type="checkbox" name="ac" [(ngModel)]="form.activate"> Usarla desde ya</label>
+      </div>
+      <div class="cfg-row end">
+        <button type="button" class="btn btn-outline-secondary btn-sm" (click)="showForm = false">Cancelar</button>
+        <button type="submit" class="btn btn-primary btn-sm" [disabled]="busy">Guardar</button>
+      </div>
+    </form>
+
+    <!-- Historial -->
+    <div class="cfg-list">
+      <p class="cfg-muted" *ngIf="loading">Cargando…</p>
+      <p class="cfg-muted" *ngIf="!loading && !items.length">Todavía no hay numeraciones configuradas.</p>
+      <article *ngFor="let n of items" class="cfg-item" [class.on]="n.active">
+        <div class="cfg-item-main">
+          <div class="cfg-item-title">
+            <span class="cfg-badge" [class.dian]="n.kind === 'DIAN'">{{ n.kind === 'DIAN' ? 'DIAN' : 'Interna' }}</span>
+            <strong>{{ n.kind === 'DIAN' ? 'Resolución ' + n.resolutionNumber : 'Cuenta de cobro' }}</strong>
+            <span class="cfg-badge on" *ngIf="n.active">En uso</span>
+          </div>
+          <small>
+            Rango {{ n.prefix }}{{ n.rangeFrom }} a {{ n.prefix }}{{ n.rangeTo }} · Próxima {{ n.nextCode || '—' }} · Quedan {{ n.remaining | number }}
+            <ng-container *ngIf="n.kind === 'DIAN'"> · Vigencia {{ n.validFrom }} a {{ n.validTo }}</ng-container>
+          </small>
+          <small *ngIf="n.notes" class="cfg-muted">{{ n.notes }}</small>
+          <small *ngIf="n.blocked" class="cfg-alert">⚠ {{ n.blocked }}</small>
+        </div>
+        <div class="cfg-item-actions">
+          <button type="button" class="btn btn-outline-primary btn-sm" *ngIf="!n.active && !n.blocked" [disabled]="busy" (click)="activate(n)">Activar</button>
+          <button type="button" class="btn btn-outline-secondary btn-sm" *ngIf="n.active" [disabled]="busy" (click)="deactivate(n)">Desactivar</button>
+          <button type="button" class="btn btn-outline-danger btn-sm" *ngIf="!n.active && !n.used" [disabled]="busy" (click)="remove(n)">Borrar</button>
+        </div>
+      </article>
+    </div>
+  </section>
+</div>
