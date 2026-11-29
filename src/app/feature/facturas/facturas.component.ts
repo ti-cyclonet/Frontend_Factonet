@@ -13,6 +13,7 @@ import { amountMatches, readPaymentProof } from '../../shared/utils/payment-proo
 import { firstValueFrom } from 'rxjs';
 import { FacturasPendientesComponent } from './facturas-pendientes.component';
 import { hoyLocal } from './facturas-resumen';
+import { NumberingSnapshot } from '../../shared/services/factonet/invoice-numbering.service';
 import { DATOS_PAGO_CYCLONET, generarEstadoCuenta, nombreArchivoEstadoCuenta } from './estado-cuenta-pdf';
 
 interface Factura {
@@ -44,6 +45,8 @@ interface Factura {
   periodoFin?: string;
   /** Qué se cobra cuando no es el plan (ej. "Destacado en CycloNet Market · 7 días"). */
   concepto?: string | null;
+  /** Numeración con la que salió (FactoNet → Configuración). Sin resolución DIAN = cuenta de cobro. */
+  numeracion?: NumberingSnapshot | null;
   [key: string]: any;
 }
 
@@ -473,6 +476,17 @@ export class FacturasComponent implements OnInit, OnDestroy {
   private buildInvoicePDF(pdf: jsPDF, factura: Factura, margin: number, rightCol: number, pageW: number, pageH: number, startY: number): void {
     let y = startY;
     const col2X = pageW / 2 + 10;
+    // Cada factura sabe con qué numeración salió: una cuenta de cobro sigue
+    // siéndolo aunque después se active una resolución DIAN.
+    const resolucion = factura.numeracion?.kind === 'DIAN' ? factura.numeracion : null;
+    const esFactura = !!resolucion;
+    // Recorta un texto con "…" para que no se monte sobre la columna vecina.
+    const ajustar = (texto: string, ancho: number): string => {
+      if (pdf.getTextWidth(texto) <= ancho) return texto;
+      let t = texto;
+      while (t.length > 1 && pdf.getTextWidth(t + '…') > ancho) t = t.slice(0, -1);
+      return t + '…';
+    };
 
     // ===== ENCABEZADO EMISOR =====
     pdf.setFontSize(13);
@@ -494,50 +508,45 @@ export class FacturasComponent implements OnInit, OnDestroy {
     pdf.setFontSize(12);
     pdf.setFont('helvetica', 'bold');
     pdf.setTextColor(255, 255, 255);
-    pdf.text('FACTURA DE VENTA', margin + 5, y + 7);
+    pdf.text(esFactura ? 'FACTURA DE VENTA' : 'CUENTA DE COBRO', margin + 5, y + 7);
     pdf.text('No. ' + factura.numero, rightCol - 5, y + 7, { align: 'right' });
     pdf.setTextColor(0, 0, 0);
 
     // ===== DATOS DE LA FACTURA =====
+    // Dos columnas de etiqueta/valor; el valor arranca después de la etiqueta
+    // más ancha de su columna, así nada se monta sobre la columna vecina.
     y += 16;
     pdf.setFontSize(8);
-    pdf.setFont('helvetica', 'bold');
-    pdf.text('Fecha de expedición:', margin, y);
-    pdf.setFont('helvetica', 'normal');
-    pdf.text(this.formatDate(factura.fechaEmision), margin + 42, y);
-    pdf.setFont('helvetica', 'bold');
-    pdf.text('Fecha de vencimiento:', col2X, y);
-    pdf.setFont('helvetica', 'normal');
-    pdf.text(this.formatDate(factura.fechaVencimiento), col2X + 44, y);
-
-    y += 6;
     const modoLabel: Record<string, string> = { 'MONTHLY': 'Mensual', 'BIMONTHLY': 'Bimestral', 'QUARTERLY': 'Trimestral', 'SEMIANNUAL': 'Semestral', 'ANNUAL': 'Anual' };
-    pdf.setFont('helvetica', 'bold');
-    pdf.text('Forma de pago:', margin, y);
-    pdf.setFont('helvetica', 'normal');
-    pdf.text(modoLabel[factura.contratoModo || ''] || 'Crédito', margin + 32, y);
-    pdf.setFont('helvetica', 'bold');
-    pdf.text('Contrato:', col2X, y);
-    pdf.setFont('helvetica', 'normal');
-    pdf.text(factura.contratoCode || 'N/A', col2X + 20, y);
-
-    y += 6;
-    pdf.setFont('helvetica', 'bold');
-    pdf.text('Periodo de servicio:', margin, y);
-    pdf.setFont('helvetica', 'normal');
-    const periodoTexto = this.formatDate(factura.periodoInicio || '') + ' a ' + this.formatDate(factura.periodoFin || '');
-    pdf.text(periodoTexto, margin + 40, y);
-    pdf.setFont('helvetica', 'bold');
-    pdf.text('Estado:', col2X, y);
-    pdf.setFont('helvetica', 'normal');
-    // Mismas etiquetas que la pantalla (antes faltaba 'Payment Reported' y salía en inglés)
-    pdf.text(esLabel(factura.estado), col2X + 16, y);
-
-    y += 5;
     const diasCobrados = this.calculateDaysBetween(factura.periodoInicio, factura.periodoFin);
+    const izquierda: [string, string][] = [
+      ['Fecha de expedición:', this.formatDate(factura.fechaEmision)],
+      ['Forma de pago:', modoLabel[factura.contratoModo || ''] || 'Crédito'],
+      ['Periodo de servicio:', this.formatDateShort(factura.periodoInicio) + ' a ' + this.formatDateShort(factura.periodoFin)],
+    ];
+    const derecha: [string, string][] = [
+      ['Fecha de vencimiento:', this.formatDate(factura.fechaVencimiento)],
+      ['Contrato:', factura.contratoCode || 'N/A'],
+      // Mismas etiquetas que la pantalla (antes faltaba 'Payment Reported' y salía en inglés)
+      ['Estado:', esLabel(factura.estado)],
+    ];
+    pdf.setFont('helvetica', 'bold');
+    const valIzq = margin + Math.max(...izquierda.map(([l]) => pdf.getTextWidth(l))) + 3;
+    const valDer = col2X + Math.max(...derecha.map(([l]) => pdf.getTextWidth(l))) + 3;
+    izquierda.forEach(([label, valor], i) => {
+      const [, valorDer] = derecha[i];
+      const fila = y + i * 6;
+      pdf.setFont('helvetica', 'bold');
+      pdf.text(label, margin, fila);
+      pdf.text(derecha[i][0], col2X, fila);
+      pdf.setFont('helvetica', 'normal');
+      pdf.text(ajustar(valor, col2X - valIzq - 4), valIzq, fila);
+      pdf.text(ajustar(valorDer, rightCol - valDer), valDer, fila);
+    });
+    y += 12 + 4.5;
     pdf.setFont('helvetica', 'italic');
     pdf.setFontSize(7);
-    pdf.text(`(${diasCobrados} días facturados)`, margin + 40, y);
+    pdf.text(`(${diasCobrados} días ${esFactura ? 'facturados' : 'cobrados'})`, valIzq, y);
     pdf.setFontSize(8);
     pdf.setFont('helvetica', 'normal');
 
@@ -555,25 +564,25 @@ export class FacturasComponent implements OnInit, OnDestroy {
     pdf.setFont('helvetica', 'bold');
     pdf.text('Razón social:', margin + 3, y);
     pdf.setFont('helvetica', 'normal');
-    pdf.text(factura.cliente, margin + 30, y);
+    pdf.text(ajustar(factura.cliente || 'N/A', col2X - (margin + 25) - 4), margin + 25, y);
     pdf.setFont('helvetica', 'bold');
     pdf.text(factura.clienteTipoPersona === 'J' ? 'NIT:' : 'CC:', col2X, y);
     pdf.setFont('helvetica', 'normal');
-    pdf.text(factura.clienteNit || 'N/A', col2X + 10, y);
+    pdf.text(ajustar(factura.clienteNit || 'N/A', rightCol - (col2X + 10) - 3), col2X + 10, y);
     y += 6;
     pdf.setFont('helvetica', 'bold');
     pdf.text('Contacto:', margin + 3, y);
     pdf.setFont('helvetica', 'normal');
-    pdf.text(factura.clienteContacto || 'N/A', margin + 22, y);
+    pdf.text(ajustar(factura.clienteContacto || 'N/A', col2X - (margin + 25) - 4), margin + 25, y);
     pdf.setFont('helvetica', 'bold');
     pdf.text('Tel:', col2X, y);
     pdf.setFont('helvetica', 'normal');
-    pdf.text(factura.clienteTelefono || 'N/A', col2X + 10, y);
+    pdf.text(ajustar(factura.clienteTelefono || 'N/A', rightCol - (col2X + 10) - 3), col2X + 10, y);
     y += 6;
     pdf.setFont('helvetica', 'bold');
     pdf.text('Email:', margin + 3, y);
     pdf.setFont('helvetica', 'normal');
-    pdf.text(factura.clienteEmailContacto || factura.clienteEmail || 'N/A', margin + 18, y);
+    pdf.text(ajustar(factura.clienteEmailContacto || factura.clienteEmail || 'N/A', rightCol - (margin + 25) - 3), margin + 25, y);
 
     // ===== TABLA DE DETALLE =====
     y += 12;
@@ -652,7 +661,17 @@ export class FacturasComponent implements OnInit, OnDestroy {
     y += 5;
     pdf.text('Responsabilidad fiscal: Responsable de IVA - Agente de retención en la fuente.', margin, y);
     y += 5;
-    pdf.text('Resolución de facturación DIAN No. 18764 del 2026-01-01. Rango autorizado: DF00001 a DF99999. Vigencia: 12 meses.', margin, y);
+    if (resolucion) {
+      const r = resolucion;
+      pdf.text(`Resolución de facturación DIAN No. ${r.resolutionNumber} del ${r.resolutionDate}. Rango autorizado: ${r.prefix}${r.rangeFrom} a ${r.prefix}${r.rangeTo}. Vigencia: ${r.validFrom} a ${r.validTo}.`, margin, y);
+    } else {
+      const nota: string[] = pdf.splitTextToSize(
+        'Este documento no es una factura electrónica de venta. Cyclonet S. A. S. está en trámite de autorización de su numeración de ' +
+        'facturación ante la DIAN; la factura electrónica correspondiente se expedirá cuando la numeración sea autorizada.',
+        rightCol - margin);
+      pdf.text(nota, margin, y);
+      y += 3.5 * (nota.length - 1);
+    }
 
     // ===== INFORMACIÓN DE PAGO =====
     y += 12;
@@ -676,13 +695,18 @@ export class FacturasComponent implements OnInit, OnDestroy {
     pdf.text('TÉRMINOS Y CONDICIONES', margin, y);
     y += 5;
     pdf.setFont('helvetica', 'normal');
-    pdf.text('1. Esta factura se asimila en todos sus efectos a una letra de cambio (Art. 774 del Código de Comercio).', margin, y);
-    y += 4;
-    pdf.text('2. El pago debe realizarse antes de la fecha de vencimiento. Pagos tardíos generan intereses de mora conforme a la ley.', margin, y);
-    y += 4;
-    pdf.text('3. La prestación del servicio podrá suspenderse si la factura no es cancelada dentro de los 30 días siguientes al vencimiento.', margin, y);
-    y += 4;
-    pdf.text('4. Para reclamaciones dispone de 3 días hábiles a partir de la recepción de esta factura.', margin, y);
+    // El artículo 774 (título valor) solo aplica a la factura, no a la cuenta de cobro.
+    const doc = esFactura ? 'esta factura' : 'este documento';
+    const terminos = [
+      ...(esFactura ? ['Esta factura se asimila en todos sus efectos a una letra de cambio (Art. 774 del Código de Comercio).'] : []),
+      'El pago debe realizarse antes de la fecha de vencimiento. Pagos tardíos generan intereses de mora conforme a la ley.',
+      `La prestación del servicio podrá suspenderse si ${doc} no es ${esFactura ? 'cancelada' : 'cancelado'} dentro de los 30 días siguientes al vencimiento.`,
+      `Para reclamaciones dispone de 3 días hábiles a partir de la recepción de ${doc}.`,
+    ];
+    terminos.forEach((t, i) => {
+      if (i > 0) y += 4;
+      pdf.text(`${i + 1}. ${t}`, margin, y);
+    });
 
     // ===== PIE DE PÁGINA =====
     const footerY = pageH - 15;
@@ -693,10 +717,10 @@ export class FacturasComponent implements OnInit, OnDestroy {
     pdf.setFont('helvetica', 'normal');
     pdf.setTextColor(100, 100, 100);
     pdf.text('Cyclonet S. A. S. | NIT: 901.515.884-4 | www.cyclonet.com.co | ti.cyclonet@hotmail.com', pageW / 2, footerY, { align: 'center' });
-    pdf.text('Documento generado el ' + new Date().toLocaleDateString('es-CO') + ' - Representación gráfica de la factura electrónica.', pageW / 2, footerY + 4, { align: 'center' });
+    pdf.text('Documento generado el ' + new Date().toLocaleDateString('es-CO') + (esFactura ? ' - Representación gráfica de la factura electrónica.' : ' - Cuenta de cobro: no constituye factura electrónica de venta.'), pageW / 2, footerY + 4, { align: 'center' });
     pdf.setTextColor(0, 0, 0);
 
-    pdf.save('Factura_' + factura.numero + '.pdf');
+    pdf.save((esFactura ? 'Factura_' : 'CuentaCobro_') + factura.numero + '.pdf');
     this.showToast('PDF de la factura ' + factura.numero + ' generado', 'success', 'A', 0);
   }
 
@@ -704,6 +728,12 @@ export class FacturasComponent implements OnInit, OnDestroy {
     if (!dateStr) return 'N/A';
     const d = new Date(dateStr + 'T12:00:00');
     return d.toLocaleDateString('es-CO', { year: 'numeric', month: 'long', day: 'numeric' });
+  }
+
+  /** "8 nov. 2026": el periodo completo cabe en una línea. */
+  private formatDateShort(dateStr?: string): string {
+    if (!dateStr) return 'N/A';
+    return new Date(dateStr + 'T12:00:00').toLocaleDateString('es-CO', { year: 'numeric', month: 'short', day: 'numeric' });
   }
 
   private calculateDaysBetween(startDate?: string, endDate?: string): number {

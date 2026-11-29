@@ -23,7 +23,7 @@ describe('generarEstadoCuenta', () => {
     expect(t).toContain('Vence en 2 d');
     expect(t).toContain('DF00099');              // en verificación
     expect(t).toContain('DF00098');              // último pago
-    expect(t).toContain('Bancolombia');
+    expect(t).toContain('Nequi');
   });
 
   it('cliente al día: lo dice y no lista pendientes', () => {
