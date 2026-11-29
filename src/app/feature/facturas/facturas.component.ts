@@ -717,7 +717,7 @@ export class FacturasComponent implements OnInit, OnDestroy {
     pdf.setFont('helvetica', 'normal');
     pdf.setTextColor(100, 100, 100);
     pdf.text('Cyclonet S. A. S. | NIT: 901.515.884-4 | www.cyclonet.com.co | ti.cyclonet@hotmail.com', pageW / 2, footerY, { align: 'center' });
-    pdf.text('Documento generado el ' + new Date().toLocaleDateString('es-CO') + (esFactura ? ' - Representación gráfica de la factura electrónica.' : ' - Cuenta de cobro: no constituye factura electrónica de venta.'), pageW / 2, footerY + 4, { align: 'center' });
+    pdf.text('Documento generado el ' + new Date().toLocaleDateString('es-CO') + (resolucion ? ` - Factura de venta, resolución DIAN No. ${resolucion.resolutionNumber}.` : ' - Cuenta de cobro: no constituye factura electrónica de venta.'), pageW / 2, footerY + 4, { align: 'center' });
     pdf.setTextColor(0, 0, 0);
 
     pdf.save((esFactura ? 'Factura_' : 'CuentaCobro_') + factura.numero + '.pdf');
