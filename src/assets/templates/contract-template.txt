@@ -6,7 +6,7 @@ CONTRATO No. {{contract.code}}
 ENTRE:
 
 PROVEEDOR: Cyclonet S. A. S.
-NIT: 901515884-4
+NIT: 901515884-3
 Dirección: Bonanza, Mz 23 Lt 30 (Turbaco - Bolívar)
 Teléfono: 314 414 4986 - 321 898 5475
 Email: ti.cyclonet@hotmail.com
