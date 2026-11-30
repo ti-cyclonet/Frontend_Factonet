@@ -93,7 +93,7 @@ export function generarEstadoCuenta(
   pdf.text('ESTADO DE CUENTA', W - M, 18, { align: 'right' });
   pdf.setFont('helvetica', 'normal').setFontSize(9).setTextColor(...GRIS);
   pdf.text(`Fecha de corte: ${fecha(hoy)}`, W - M, 24, { align: 'right' });
-  pdf.text('Cyclonet S. A. S.  ·  NIT 901.515.884-4', W - M, 29, { align: 'right' });
+  pdf.text('Cyclonet S. A. S.  ·  NIT 901.515.884-3', W - M, 29, { align: 'right' });
   y = 40;
 
   // ── Cliente ──

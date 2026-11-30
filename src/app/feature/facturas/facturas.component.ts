@@ -499,7 +499,7 @@ export class FacturasComponent implements OnInit, OnDestroy {
     pdf.text('Cyclonet S. A. S.', col2X, 18);
     pdf.setFontSize(8);
     pdf.setFont('helvetica', 'normal');
-    pdf.text('NIT: 901.515.884-4', col2X, 24);
+    pdf.text('NIT: 901.515.884-3', col2X, 24);
     pdf.text('Responsable de IVA', col2X, 29);
     pdf.text('Bonanza, Mz 23 Lt 30 - Turbaco, Bolívar', col2X, 34);
     pdf.text('Tel: 314 414 4986 - 321 898 5475', col2X, 39);
@@ -733,7 +733,7 @@ export class FacturasComponent implements OnInit, OnDestroy {
     pdf.setFontSize(7);
     pdf.setFont('helvetica', 'normal');
     pdf.setTextColor(100, 100, 100);
-    pdf.text('Cyclonet S. A. S. | NIT: 901.515.884-4 | www.cyclonet.com.co | ti.cyclonet@hotmail.com', pageW / 2, footerY, { align: 'center' });
+    pdf.text('Cyclonet S. A. S. | NIT: 901.515.884-3 | www.cyclonet.com.co | ti.cyclonet@hotmail.com', pageW / 2, footerY, { align: 'center' });
     pdf.text('Documento generado el ' + new Date().toLocaleDateString('es-CO') + (resolucion ? ` - Factura de venta, resolución DIAN No. ${resolucion.resolutionNumber}.` : ' - Cuenta de cobro: no constituye factura electrónica de venta.'), pageW / 2, footerY + 4, { align: 'center' });
     pdf.setTextColor(0, 0, 0);
 
