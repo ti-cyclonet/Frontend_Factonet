@@ -49,6 +49,9 @@ interface Factura {
   periodoFin?: string;
   /** Qué se cobra cuando no es el plan (ej. "Destacado en CycloNet Market · 7 días"). */
   concepto?: string | null;
+  /** IVA del plan: 'GRAVADO', 'EXCLUIDO' (con su fundamento en notaIva) o null si no se definió. */
+  tratamientoIva?: 'GRAVADO' | 'EXCLUIDO' | null;
+  notaIva?: string | null;
   /** Numeración con la que salió (FactoNet → Configuración). Sin resolución DIAN = cuenta de cobro. */
   numeracion?: NumberingSnapshot | null;
   [key: string]: any;
@@ -199,9 +202,16 @@ export class FacturasComponent implements OnInit, OnDestroy {
         'clienteTipoDocumento', 'clienteDireccion', 'clienteCiudad', 'clienteRegimen',
         'contratoCode', 'contratoModo', 'contratoPrefijo', 'periodoInicio', 'periodoFin', 'concepto'];
       
+      // Datos de la factura que no son parámetros (no son columnas de valores)
+      const noParametros = ['numeracion', 'tratamientoIva', 'notaIva'];
+
       this.facturas.forEach(factura => {
         Object.keys(factura).forEach(key => {
-          if (!baseFields.includes(key) && 
+          const valor = factura[key];
+          // Un parámetro es un número (o null en facturas viejas); un texto u
+          // objeto es otro dato de la factura y no debe salir como columna.
+          if (!baseFields.includes(key) && !noParametros.includes(key) &&
+              (valor === null || valor === undefined || typeof valor === 'number') &&
               !this.dynamicColumns.includes(key)) {
             // Agregar la columna incluso si el valor es null/undefined para mantener el histórico
             this.dynamicColumns.push(key);
@@ -631,6 +641,12 @@ export class FacturasComponent implements OnInit, OnDestroy {
     pdf.setFont('helvetica', 'normal');
     pdf.text('Subtotal:', summaryX, y);
     pdf.text(formattedTotal, valX, y, { align: 'right' });
+    // Plan excluido de IVA: se dice en el resumen (el fundamento va en Observaciones)
+    if (factura.tratamientoIva === 'EXCLUIDO') {
+      y += 7;
+      pdf.text('IVA (excluido):', summaryX, y);
+      pdf.text('$0,00', valX, y, { align: 'right' });
+    }
 
     this.dynamicColumns.forEach(column => {
       const value = factura[column];
@@ -677,6 +693,12 @@ export class FacturasComponent implements OnInit, OnDestroy {
     pdf.text('Actividad económica: 6201 - Actividades de desarrollo de sistemas informáticos.', margin, y);
     y += 5;
     pdf.text('Responsabilidad fiscal: Responsable de IVA - Agente de retención en la fuente.', margin, y);
+    if (factura.tratamientoIva === 'EXCLUIDO') {
+      y += 5;
+      const notaIva: string[] = pdf.splitTextToSize('IVA: ' + (factura.notaIva || 'Servicio excluido de IVA.'), rightCol - margin);
+      pdf.text(notaIva, margin, y);
+      y += 3.5 * (notaIva.length - 1);
+    }
     y += 5;
     if (resolucion) {
       const r = resolucion;
