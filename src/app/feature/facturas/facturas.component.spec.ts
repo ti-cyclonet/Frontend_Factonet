@@ -64,6 +64,15 @@ describe('FacturasComponent', () => {
     expect(reporte).not.toHaveBeenCalled();
   });
 
+  it('solo los parámetros numéricos salen como columnas (no la numeración ni el IVA del plan)', () => {
+    component.facturas = [{
+      id: 1, numero: 'CC00001', cliente: 'X', total: 100, estado: 'Issued', iva: 19, global_discount: null,
+      numeracion: { kind: 'INTERNA' }, tratamientoIva: 'GRAVADO', notaIva: null, otroTexto: 'algo',
+    } as any];
+    (component as any).detectDynamicColumns();
+    expect(component.dynamicColumns).toEqual(['iva', 'global_discount']);
+  });
+
   describe('tabla', () => {
     const facturas: any[] = [
       { id: 1, numero: 'DF00101', cliente: 'Panadería La Espiga', estado: 'In arrears', fechaEmision: '2026-09-03', total: 89000, iva: 16910, global_discount: 1000, operationTypes: { iva: 'add', global_discount: 'subtract' } },
