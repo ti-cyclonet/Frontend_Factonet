@@ -1,4 +1,4 @@
-import { ROOT_CONFIGURATION, ROOT_CONTABILIDAD } from '../../../config/config';
+import { ROOT_CONFIGURATION, ROOT_CONTABILIDAD, ROOT_PARAMETROS, ROOT_PARAMETROS_FACTURAS } from '../../../config/config';
 import { Component, HostListener, OnInit } from '@angular/core';
 import { OptionMenu } from '../../model/option_menu';
 import { CommonModule } from '@angular/common';
@@ -184,7 +184,14 @@ export default class LayoutComponent implements OnInit {
           });
         }
 
-        // Configuración (numeración de facturas): solo adminFactonet
+        // Periodos y Parámetros de facturas ahora son pestañas de Configuración:
+        // se quitan del menú principal (vienen del menú de Authoriza).
+        if (userRol === 'adminFactonet') {
+          const enConfiguracion = [ROOT_PARAMETROS, ROOT_PARAMETROS_FACTURAS];
+          this.optionsMenu = this.optionsMenu.filter(m => !enConfiguracion.includes((m.url || '').replace(/^\//, '').split('?')[0]));
+        }
+
+        // Configuración (periodos, parámetros y numeración): solo adminFactonet
         if (userRol === 'adminFactonet' && !this.optionsMenu.some(m => m.url === '/' + ROOT_CONFIGURATION)) {
           this.optionsMenu.push({
             id: 'setup', name: 'setupFactonet', description: 'Configuración', url: '/' + ROOT_CONFIGURATION,
@@ -231,7 +238,7 @@ export default class LayoutComponent implements OnInit {
             confirmButtonText: 'Ir a Periodos',
             allowOutsideClick: false
           }).then(() => {
-            this.router.navigate(['/parametros-globales']);
+            this.router.navigate(['/' + ROOT_CONFIGURATION], { queryParams: { tab: 'periodos' } });
           });
         }
       },
@@ -244,7 +251,7 @@ export default class LayoutComponent implements OnInit {
           confirmButtonText: 'Ir a Periodos',
           allowOutsideClick: false
         }).then(() => {
-          this.router.navigate(['/parametros-globales']);
+          this.router.navigate(['/' + ROOT_CONFIGURATION], { queryParams: { tab: 'periodos' } });
         });
       }
     });
