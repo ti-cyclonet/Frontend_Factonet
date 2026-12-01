@@ -16,8 +16,6 @@ import { ContratosComponent } from './feature/contratos/contratos.component';
 import { ReportesComponent } from './feature/reportes/reportes.component';
 import { ContabilidadComponent } from './feature/contabilidad/contabilidad.component';
 import { SetupComponent } from './feature/setup/setup.component';
-import { ParametrosGlobalesComponent } from './feature/parametros-globales/parametros-globales.component';
-import { ParametrosFacturasComponent } from './feature/parametros-facturas/parametros-facturas.component';
 import { LoginComponent } from './shared/components/login/login.component';
 import { ResetPasswordComponent } from './shared/components/reset-password/reset-password.component';
 import { RegisterComponent } from './shared/components/register/register.component';
@@ -42,8 +40,9 @@ export const routes: Routes = [
     // RUTAS DE CONFIGURACIÓN
     // Configuración de FactoNet (numeración de facturas): solo el administrador
     { path: ROOT_CONFIGURATION, component: SetupComponent, canActivate: [() => sessionStorage.getItem('user_rol') === 'adminFactonet' || inject(Router).createUrlTree(['/' + ROOT_HOME])] },
-    { path: ROOT_PARAMETROS, component: ParametrosGlobalesComponent },
-    { path: ROOT_PARAMETROS_FACTURAS, component: ParametrosFacturasComponent },
+    // Periodos y Parámetros viven ahora en Configuración; las rutas viejas llevan a su pestaña
+    { path: ROOT_PARAMETROS, redirectTo: '/' + ROOT_CONFIGURATION + '?tab=periodos', pathMatch: 'full' },
+    { path: ROOT_PARAMETROS_FACTURAS, redirectTo: '/' + ROOT_CONFIGURATION + '?tab=parametros', pathMatch: 'full' },
     
     // REDIRECCIÓN POR DEFECTO: Apunta a Home
     { path: '', redirectTo: ROOT_HOME, pathMatch: 'full' }

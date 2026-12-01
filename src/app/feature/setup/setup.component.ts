@@ -1,23 +1,33 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
+import { ParametrosGlobalesComponent } from '../parametros-globales/parametros-globales.component';
+import { ParametrosFacturasComponent } from '../parametros-facturas/parametros-facturas.component';
 import { InvoiceNumbering, InvoiceNumberingService, NewInvoiceNumbering } from '../../shared/services/factonet/invoice-numbering.service';
 
+export type ConfigTab = 'periodos' | 'parametros' | 'numeracion';
+export const CONFIG_TABS: ConfigTab[] = ['periodos', 'parametros', 'numeracion'];
+
 /**
- * Configuración de FactoNet (solo adminFactonet). Por ahora: la numeración
- * de las facturas que emite CycloNet. Pensado para crecer con más secciones.
+ * Configuración de FactoNet (solo adminFactonet): periodos, parámetros de
+ * facturas y numeración. Periodos y Parámetros antes eran pestañas del menú
+ * principal; sus rutas viejas redirigen aquí (?tab=periodos / ?tab=parametros).
  */
 @Component({
   selector: 'app-setup',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, ParametrosGlobalesComponent, ParametrosFacturasComponent],
   templateUrl: './setup.component.html',
   styleUrl: './setup.component.css',
 })
 export class SetupComponent implements OnInit {
   private api = inject(InvoiceNumberingService);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
 
-  tab: 'numeracion' = 'numeracion';
+  readonly tabs: [ConfigTab, string][] = [['periodos', 'Periodos'], ['parametros', 'Parámetros de facturas'], ['numeracion', 'Numeración de facturas']];
+  tab: ConfigTab = 'periodos';
   items: InvoiceNumbering[] = [];
   loading = true;
   busy = false;
@@ -27,7 +37,17 @@ export class SetupComponent implements OnInit {
   form: NewInvoiceNumbering = this.blank();
 
   ngOnInit(): void {
+    // La pestaña va en la URL (?tab=...) para que los enlaces y el aviso de
+    // "no hay periodo activo" lleguen directo a la sección.
+    this.route.queryParamMap.subscribe((q) => {
+      const t = q.get('tab') as ConfigTab;
+      this.tab = CONFIG_TABS.includes(t) ? t : 'periodos';
+    });
     this.load();
+  }
+
+  setTab(t: ConfigTab): void {
+    this.router.navigate([], { relativeTo: this.route, queryParams: { tab: t }, replaceUrl: true });
   }
 
   get active(): InvoiceNumbering | undefined {

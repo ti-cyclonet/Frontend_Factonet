@@ -378,7 +378,8 @@ export class HeaderComponent implements OnInit, OnDestroy {
   }
   
   getSelectedMenuDescription(): string {
-    const currentUrl = this.router.url;
+    // Sin ?parámetros ni #: Configuración usa ?tab=... y el título quedaba vacío
+    const currentUrl = this.router.url.split(/[?#]/)[0];
     const selectedOption = this.optionsMenu.find(option => option.url === currentUrl);
     return selectedOption?.description || selectedOption?.name || '';
   }

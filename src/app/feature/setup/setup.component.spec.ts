@@ -1,5 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
+import { provideRouter } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { SetupComponent } from './setup.component';
 import { InvoiceNumbering, InvoiceNumberingService } from '../../shared/services/factonet/invoice-numbering.service';
@@ -20,7 +23,13 @@ describe('SetupComponent', () => {
     api.list.and.returnValue(of([interna]));
     await TestBed.configureTestingModule({
       imports: [SetupComponent],
-      providers: [{ provide: InvoiceNumberingService, useValue: api }],
+      providers: [
+        { provide: InvoiceNumberingService, useValue: api },
+        provideRouter([]),
+        // Periodos y Parámetros (pestañas embebidas) usan sus propios servicios HTTP
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(SetupComponent);
@@ -28,7 +37,16 @@ describe('SetupComponent', () => {
     fixture.detectChanges();
   });
 
+  it('abre en Periodos y tiene las tres pestañas', () => {
+    expect(component.tab).toBe('periodos');
+    const tabs = Array.from(fixture.nativeElement.querySelectorAll('.cfg-tabs button')).map((b: any) => b.textContent.trim());
+    expect(tabs).toEqual(['Periodos', 'Parámetros de facturas', 'Numeración de facturas']);
+    expect(fixture.nativeElement.querySelector('app-parametros-globales')).toBeTruthy();
+  });
+
   it('muestra la numeración en uso y su próximo número', () => {
+    component.tab = 'numeracion';
+    fixture.detectChanges();
     const text = fixture.nativeElement.textContent as string;
     expect(component.active?.id).toBe('n1');
     expect(text).toContain('Interna · cuenta de cobro');

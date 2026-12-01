@@ -81,7 +81,7 @@ export class ActivePeriodGuard implements CanActivate {
       confirmButtonText: 'Ir a Configuración',
       allowOutsideClick: false
     }).then(() => {
-      this.router.navigate(['/parametros-globales']);
+      this.router.navigate(['/setup'], { queryParams: { tab: 'periodos' } });
     });
   }
 }

@@ -1,15 +1,19 @@
 <div class="cfg">
   <header class="cfg-head">
     <h2>Configuración</h2>
-    <p>Ajustes de FactoNet para las facturas que emite CycloNet.</p>
+    <p>Periodos, parámetros y numeración de las facturas que emite CycloNet.</p>
   </header>
 
   <nav class="cfg-tabs">
-    <button type="button" [class.on]="tab === 'numeracion'" (click)="tab = 'numeracion'">Numeración de facturas</button>
+    <button type="button" *ngFor="let t of tabs" [class.on]="tab === t[0]" (click)="setTab(t[0])">{{ t[1] }}</button>
   </nav>
 
-  <p class="cfg-note" *ngIf="ok">{{ ok }}</p>
-  <p class="cfg-note bad" *ngIf="error">{{ error }}</p>
+  <!-- Las mismas pantallas que antes estaban en el menú principal -->
+  <div class="cfg-embed" *ngIf="tab === 'periodos'"><app-parametros-globales></app-parametros-globales></div>
+  <div class="cfg-embed" *ngIf="tab === 'parametros'"><app-parametros-facturas></app-parametros-facturas></div>
+
+  <p class="cfg-note" *ngIf="ok && tab === 'numeracion'">{{ ok }}</p>
+  <p class="cfg-note bad" *ngIf="error && tab === 'numeracion'">{{ error }}</p>
 
   <section *ngIf="tab === 'numeracion'" class="cfg-panel">
     <!-- Qué está usando hoy -->
