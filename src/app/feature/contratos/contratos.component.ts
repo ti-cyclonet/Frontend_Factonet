@@ -270,7 +270,7 @@ export class ContratosComponent implements OnInit, OnDestroy {
       this.generatingPDF.set(false);
       Swal.fire({
         title: 'Error',
-        text: 'No se pudo generar el PDF',
+        text: mensajeDeError(error, 'No se pudo generar el PDF'),
         icon: 'error'
       });
     });
@@ -774,7 +774,7 @@ export class ContratosComponent implements OnInit, OnDestroy {
             await this.ensurePdfIssued(contrato);
           }
         } catch (e: any) {
-          Swal.fire('Error', 'No se pudo preparar el contrato para la firma. Intenta de nuevo.', 'error');
+          Swal.fire('Error', mensajeDeError(e, 'No se pudo preparar el contrato para la firma. Intenta de nuevo.'), 'error');
           return;
         }
 
@@ -842,8 +842,8 @@ export class ContratosComponent implements OnInit, OnDestroy {
         // Autoservicio: si el contrato aún no tiene PDF, se genera aquí.
         try {
           await this.contractPdfService.ensurePdf(contrato);
-        } catch {
-          Swal.fire('Error', 'No se pudo preparar el contrato para la firma. Intenta de nuevo.', 'error');
+        } catch (e: any) {
+          Swal.fire('Error', mensajeDeError(e, 'No se pudo preparar el contrato para la firma. Intenta de nuevo.'), 'error');
           return;
         }
         this.factonetService.signAsClient(contrato.id, clientName).subscribe({
@@ -873,4 +873,15 @@ export class ContratosComponent implements OnInit, OnDestroy {
       }
     });
   }
+}
+
+/**
+ * Mensaje que devolvió el backend (FactoNet/Authoriza) o, si no hay, el genérico:
+ * así el usuario ve por qué falló (p. ej. "no estás autorizado para firmar").
+ */
+function mensajeDeError(error: any, generico: string): string {
+  const msg = error?.error?.message;
+  if (Array.isArray(msg)) return msg.join('. ');
+  if (typeof msg === 'string' && msg) return msg;
+  return generico;
 }
