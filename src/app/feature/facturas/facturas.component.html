@@ -124,7 +124,8 @@
                 <td class="text-center" style="width: 145px;">
                   <div class="position-relative">
                     <span class="badge" 
-                          [class.cursor-pointer]="userRol === 'adminFactonet'"
+                          [class.cursor-pointer]="userRol === 'adminFactonet' && factura.estado !== 'Paid'"
+                          [attr.title]="userRol === 'adminFactonet' && factura.estado === 'Paid' ? 'Factura pagada: su estado no se puede cambiar' : null"
                           [ngClass]="{
                       'bg-success': factura.estado === 'Paid',
                       'bg-danger': factura.estado === 'In arrears' || factura.estado === 'Suspended',
@@ -132,7 +133,7 @@
                       'bg-info': factura.estado === 'Payment Reported',
                       'bg-secondary': factura.estado === 'Unconfirmed'
                     }" 
-                          (click)="userRol === 'adminFactonet' ? openStatusDropdown($event, factura.id) : null" style="font-size: 10px; white-space: nowrap;">{{ factura.estado | es:true }}</span>
+                          (click)="userRol === 'adminFactonet' && factura.estado !== 'Paid' ? openStatusDropdown($event, factura.id) : null" style="font-size: 10px; white-space: nowrap;">{{ factura.estado | es:true }}</span>
                   </div>
                 </td>
                 <td class="text-center" style="width: 100px;">{{ factura.numero }}<small *ngIf="factura.concepto" class="d-block text-muted" style="font-size: 0.72rem; line-height: 1.2">{{ factura.concepto }}</small></td>
