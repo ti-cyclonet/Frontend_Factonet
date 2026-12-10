@@ -53,7 +53,7 @@ export function getContractBodyText(contrato: Contract): string {
 
 /** Nombre comercial de la aplicación contratada (según el paquete). */
 export function appName(contrato: Contract): string {
-  const names: Record<string, string> = { inout: 'InOut', kiri: 'Kiri', shotra: 'Shotra', factonet: 'FactoNet', authoriza: 'Authoriza' };
+  const names: Record<string, string> = { inout: 'InOut', kiri: 'Kiri', shotra: 'Shotra', magenta: 'Magenta', kotiza: 'Kotiza', factonet: 'FactoNet', authoriza: 'Authoriza' };
   return names[String(contrato.package?.targetApplication || '').toLowerCase()] || 'CycloNet';
 }
 
