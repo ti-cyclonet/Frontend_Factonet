@@ -21,7 +21,7 @@ export const ES_LABELS: Record<string, string> = {
   Home: 'Inicio', Dashboard: 'Panel', Contracts: 'Contratos', Invoices: 'Facturas', Periods: 'Periodos',
   'Invoice Parameters': 'Parámetros de facturas', Reports: 'Reportes', Settings: 'Configuración',
   Administrator: 'Administrador', 'Invoice Administrator': 'Administrador de facturas',
-  adminFactonet: 'Administrador de FactoNet', adminInvoices: 'Cliente', empresaFactonet: 'Empresa', contadorFactonet: 'Contador',
+  adminFactonet: 'Administrador de FactoNet', adminInvoices: 'Cliente', empresaFactonet: 'Empresa', contadorFactonet: 'Contador', socioComercial: 'Socio comercial',
   'Full access': 'Acceso total', 'Access only to invoices': 'Acceso solo a facturas',
 };
 

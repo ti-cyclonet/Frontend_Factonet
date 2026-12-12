@@ -5,7 +5,9 @@
  * - empresaFactonet: empresa que contrata FactoNet (su contabilidad) y, como
  *   cliente de CycloNet, sus facturas y contratos.
  * - contadorFactonet: contador invitado por la empresa (solo su contabilidad).
+ * - socioComercial: socio que trae clientes con su código (solo sus comisiones).
  */
+export const PARTNER_ROLE = 'socioComercial';
 export const CLIENT_ROLES = ['adminInvoices', 'empresaFactonet'];
 export const ACCOUNTING_ROLES = ['adminFactonet', 'empresaFactonet', 'contadorFactonet'];
 
