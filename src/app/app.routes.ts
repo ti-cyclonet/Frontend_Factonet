@@ -4,7 +4,7 @@ import { Router, Routes } from '@angular/router';
 import { provideRouter } from '@angular/router';
 
 // Asegúrate de que ROOT_INVOICES y ROOT_CONTRACTS estén definidos en './config/config'
-import { ROOT_CONFIGURATION, ROOT_LOGIN, ROOT_REGISTER, ROOT_HOME, ROOT_INVOICES, ROOT_CONTRACTS, ROOT_PARAMETROS, ROOT_PARAMETROS_FACTURAS, ROOT_REPORTES, ROOT_CONTABILIDAD } from './config/config';
+import { ROOT_CONFIGURATION, ROOT_LOGIN, ROOT_REGISTER, ROOT_HOME, ROOT_INVOICES, ROOT_CONTRACTS, ROOT_PARAMETROS, ROOT_PARAMETROS_FACTURAS, ROOT_REPORTES, ROOT_CONTABILIDAD, ROOT_MIS_COMISIONES } from './config/config';
 import { AuthGuard } from './shared/guards/auth.guard';
 import { ActivePeriodGuard } from './shared/guards/active-period.guard';
 
@@ -16,6 +16,8 @@ import { ContratosComponent } from './feature/contratos/contratos.component';
 import { ReportesComponent } from './feature/reportes/reportes.component';
 import { ContabilidadComponent } from './feature/contabilidad/contabilidad.component';
 import { SetupComponent } from './feature/setup/setup.component';
+import { MisComisionesComponent } from './feature/mis-comisiones/mis-comisiones.component';
+import { PARTNER_ROLE } from './shared/utils/roles';
 import { LoginComponent } from './shared/components/login/login.component';
 import { ResetPasswordComponent } from './shared/components/reset-password/reset-password.component';
 import { RegisterComponent } from './shared/components/register/register.component';
@@ -36,6 +38,8 @@ export const routes: Routes = [
     { path: ROOT_INVOICES, component: FacturasComponent, canActivate: [ActivePeriodGuard] },
     { path: ROOT_REPORTES, component: ReportesComponent },
     { path: ROOT_CONTABILIDAD, component: ContabilidadComponent, canActivate: [() => isAccountingRole(sessionStorage.getItem('user_rol')) || inject(Router).createUrlTree(['/' + ROOT_HOME])] },
+    // Portal del socio comercial: sus clientes y sus comisiones
+    { path: ROOT_MIS_COMISIONES, component: MisComisionesComponent, canActivate: [() => sessionStorage.getItem('user_rol') === PARTNER_ROLE || inject(Router).createUrlTree(['/' + ROOT_HOME])] },
     
     // RUTAS DE CONFIGURACIÓN
     // Configuración de FactoNet (numeración de facturas): solo el administrador
