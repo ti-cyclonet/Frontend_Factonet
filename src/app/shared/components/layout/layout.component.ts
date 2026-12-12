@@ -1,4 +1,4 @@
-import { ROOT_CONFIGURATION, ROOT_CONTABILIDAD, ROOT_PARAMETROS, ROOT_PARAMETROS_FACTURAS } from '../../../config/config';
+import { ROOT_CONFIGURATION, ROOT_CONTABILIDAD, ROOT_MIS_COMISIONES, ROOT_PARAMETROS, ROOT_PARAMETROS_FACTURAS } from '../../../config/config';
 import { Component, HostListener, OnInit } from '@angular/core';
 import { OptionMenu } from '../../model/option_menu';
 import { CommonModule } from '@angular/common';
@@ -174,6 +174,17 @@ export default class LayoutComponent implements OnInit {
             menu.url === '/facturas' || menu.name.toLowerCase().includes('invoice') ||
             menu.url === '/contracts' || menu.name.toLowerCase().includes('contract')
           );
+        }
+
+        // Socio comercial: solo su portal (por si el menú de Authoriza aún no lo trae)
+        if (userRol === 'socioComercial') {
+          this.optionsMenu = this.optionsMenu.filter(m => m.url === '/' + ROOT_MIS_COMISIONES);
+          if (!this.optionsMenu.length) {
+            this.optionsMenu.push({
+              id: 'partner-portal', name: 'comisionesSocioFactonet', description: 'Mis comisiones', url: '/' + ROOT_MIS_COMISIONES,
+              icon: 'people', type: 'main_menu', idMPather: null, order: '0', idApplication: this.application?.id ?? '',
+            });
+          }
         }
 
         // Contabilidad de CycloNet: solo para adminFactonet (no viene del menú de Authoriza)

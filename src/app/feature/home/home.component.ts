@@ -178,6 +178,11 @@ export class HomeComponent implements OnInit, OnDestroy {
       this.router.navigate(['/contabilidad']);
       return;
     }
+    // El socio comercial solo tiene su portal de comisiones
+    if (this.userRol === 'socioComercial') {
+      this.router.navigate(['/mis-comisiones']);
+      return;
+    }
     const name = sessionStorage.getItem('user_name') || '';
     this.userName = name.includes('@') ? '' : name.split(' ')[0];
     this.isAuthorizedSigner = sessionStorage.getItem('user_isAuthorizedSigner') === 'true';
