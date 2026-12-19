@@ -465,16 +465,37 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   openPdfModal(): void {
     if (!this.activeContract?.id) return;
-    window.open(this.factonetService.getContractPdfUrl(this.activeContract.id), '_blank');
+    // La pestaña se abre ya (en el clic) para que el navegador no la bloquee;
+    // el PDF llega después, pedido con la sesión.
+    const tab = window.open('', '_blank');
+    this.factonetService.getContractPdf(this.activeContract.id).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        if (tab) tab.location.href = url;
+        else window.location.href = url;
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      },
+      error: () => {
+        tab?.close();
+        alert('No se pudo abrir el contrato. Intente de nuevo.');
+      },
+    });
   }
 
   downloadPdf(): void {
     if (!this.activeContract?.id) return;
-    const a = document.createElement('a');
-    a.href = this.factonetService.getContractPdfUrl(this.activeContract.id);
-    a.download = `Contrato_${this.activeContract.code}.pdf`;
-    a.target = '_blank';
-    a.click();
+    const code = this.activeContract.code;
+    this.factonetService.getContractPdf(this.activeContract.id).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Contrato_${code}.pdf`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      },
+      error: () => alert('No se pudo descargar el contrato. Intente de nuevo.'),
+    });
   }
 
   signMyContract(): void {

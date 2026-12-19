@@ -76,6 +76,11 @@ export class FactonetService {
     return `${this.authorizaUrl}/contracts/${contractId}/pdf/download`;
   }
 
+  /** PDF del contrato con la sesión (Authoriza ya no lo entrega sin ella). */
+  getContractPdf(contractId: string): Observable<Blob> {
+    return this.http.get(this.getContractPdfUrl(contractId), { headers: this.getHeaders(), responseType: 'blob' });
+  }
+
   issueContract(contractId: string): Observable<any> {
     return this.http.patch<any>(`${this.apiUrl}/contracts/${contractId}/issue`, 
       {}, 
