@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf';
 import { Contract } from '../model/contract.model';
+import { esLabel } from '../pipes/es-label.pipe';
 
 /**
  * Texto y PDF del contrato SaaS de CycloNet. Compartido entre la gestión de
@@ -24,12 +25,67 @@ export function getContractVars(contrato: Contract) {
   return { clientName, docType, docNumber, contactName, valorNum, monthlyValue, fechaSistema, startMonths };
 }
 
+/** Nombre de cada cuota del plan de pagos: «Anticipo», «Saldo 1», «Cuota 2», «Pago único». */
+export function installmentLabel(contrato: Contract, index: number): string {
+  const plan = contrato.paymentPlan!;
+  if (plan.installments.length === 1) return 'Pago único';
+  if (plan.type !== 'ADVANCE') return `Cuota ${index + 1}`;
+  return index === 0 ? 'Anticipo' : `Saldo ${index}`;
+}
+
+/** Cómo se paga el contrato: «Mensual», «Pago único», «Anticipo y 3 pagos», «6 cuotas». */
+export function paymentLabel(contrato: Contract): string {
+  const n = contrato.paymentPlan?.installments?.length || 0;
+  if (!n) return esLabel(contrato.mode);
+  if (n === 1) return 'Pago único';
+  if (contrato.paymentPlan!.type === 'ADVANCE') return `Anticipo y ${n - 1} ${n === 2 ? 'pago' : 'pagos'}`;
+  return `${n} cuotas`;
+}
+
+const pesosEnLetras = (n: number) => numberToWords(Math.round(n)).replace(/\s+/g, ' ') + ' pesos ($' + Math.round(n).toLocaleString('es-CO') + '.oo)';
+
+/** 'YYYY-MM-DD' como «1 de enero de 2027», sin pasar por UTC (restaría un día). */
+function fechaEnLetras(ymd: string): string {
+  const [y, m, d] = ymd.slice(0, 10).split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('es-CO', { year: 'numeric', month: 'long', day: 'numeric' });
+}
+
+/** Lo que cambia en la cláusula 11 según la forma de pago pactada. */
+function paymentClause(contrato: Contract): { terms: string; invoiced: string; payDate: string; accrued: string } {
+  const value = Number(contrato.value) || 0;
+  const cuotas = contrato.paymentPlan?.installments || [];
+  if (cuotas.length === 1) {
+    return {
+      terms: 'la suma total de ' + pesosEnLetras(value) + ', en un solo pago, el ' + fechaEnLetras(cuotas[0].dueDate) + '.',
+      invoiced: 'al pago pactado', payDate: 'En la fecha de pago', accrued: 'los valores causados',
+    };
+  }
+  if (cuotas.length) {
+    const detalle = cuotas.map((c, i) => installmentLabel(contrato, i) + ': $' + Number(c.amount).toLocaleString('es-CO') + ', el ' + fechaEnLetras(c.dueDate)).join('; ');
+    return {
+      terms: 'la suma total de ' + pesosEnLetras(value) + ', en ' + cuotas.length + ' pagos: ' + detalle + '.',
+      invoiced: 'a la cuota que vence', payDate: 'En la fecha de pago de cada cuota', accrued: 'las cuotas causadas',
+    };
+  }
+  if (contrato.mode === 'ANNUAL' || contrato.mode === 'SEMIANNUAL') {
+    const anual = contrato.mode === 'ANNUAL';
+    return {
+      terms: 'la suma de ' + pesosEnLetras(anual ? value : value / 2) + (anual ? ' anuales, pagaderos en un solo pago por cada a\u00f1o' : ' semestrales, pagaderos en un solo pago por cada semestre') + ' de vigencia del presente contrato.',
+      invoiced: 'al per\u00edodo en curso', payDate: 'En la fecha de pago', accrued: 'los valores causados',
+    };
+  }
+  const dia = contrato.payday || 1;
+  return {
+    terms: 'la suma de ' + pesosEnLetras(value / 12) + ' mensuales, pagaderos los d\u00edas ' + dia + ' de cada mes, durante la vigencia del presente contrato.',
+    invoiced: 'al per\u00edodo mensual en curso', payDate: 'El d\u00eda ' + dia + ' (fecha de pago)', accrued: 'las mensualidades causadas',
+  };
+}
+
 export function getContractBodyText(contrato: Contract): string {
   const v = getContractVars(contrato);
   const app = appName(contrato);
   const pkgDesc = contrato.package.name + ' \u2013 ' + (contrato.package.description || 'Servicio de software');
-  const payDay = contrato.payday || 1;
-  const monthlyStr = numberToWords(Math.round(v.monthlyValue)) + ' pesos ($' + Math.round(v.monthlyValue).toLocaleString('es-CO') + '.oo)';
+  const pago = paymentClause(contrato);
   return 'Entre los suscritos a saber: 1) CYCLONET S. A. S., sociedad por acciones simplificada identificada con NIT 901.515.884-3, con domicilio en Turbaco, Bol\u00edvar (Colombia), direcci\u00f3n BRR BONANZA MZ 23 LT 30 y correo electr\u00f3nico CYCLONETSAS@GMAIL.COM, quien para efectos del presente contrato se denominar\u00e1 el \u201cCONTRATISTA\u201d. 2) ' + v.clientName + ', identificado con ' + v.docType + ' ' + v.docNumber + ', quien para efectos del presente contrato se denominar\u00e1 el CONTRATANTE. El CONTRATISTA y el CONTRATANTE, conjuntamente denominados las \u201cPartes\u201d e individualmente la \u201cParte\u201d, acuerdan celebrar el presente Contrato de Prestaci\u00f3n de Servicios bajo la modalidad Software as a Service (SaaS) con sujeci\u00f3n a las siguientes cl\u00e1usulas: '
   + 'CL\u00c1USULA 1. DEFINICIONES: SaaS o Software as a Service: Modelo de prestaci\u00f3n de servicios de software en el que el acceso se realiza a trav\u00e9s de internet, sin entrega de c\u00f3digo fuente, y cuya infraestructura subyacente es administrada por el proveedor de nube. Software: La aplicaci\u00f3n ' + app + ' y dem\u00e1s componentes, m\u00f3dulos, APIs, configuraciones, manuales y documentaci\u00f3n asociada de titularidad del CONTRATISTA. Servicio: El acceso y uso del Software en la nube, junto con las actividades de operaci\u00f3n y soporte b\u00e1sico descritas en este contrato. Datos del Contratante: Informaci\u00f3n y contenidos que el CONTRATANTE cargue o genere mediante el uso del Servicio. Mantenimiento: Actividades de actualizaci\u00f3n, mejoras y correcciones evolutivas o de seguridad que el CONTRATISTA pueda realizar para asegurar la continuidad del Servicio. '
   + 'CL\u00c1USULA 2. OBJETO: El CONTRATISTA proveer\u00e1 al CONTRATANTE acceso y uso del Software ' + app + ' bajo el modelo de Software as a Service (SaaS), alojado en infraestructura de Amazon Web Services (AWS), regi\u00f3n us-east-1 (Norte de Virginia, Estados Unidos), incluyendo autenticaci\u00f3n, operaci\u00f3n y soporte b\u00e1sico, conforme al servicio contratado ' + pkgDesc + '. '
@@ -41,7 +97,7 @@ export function getContractBodyText(contrato: Contract): string {
   + 'CL\u00c1USULA 8. SEGURIDAD, RESPALDOS Y CONTINUIDAD: El CONTRATISTA aplicar\u00e1 medidas razonables de seguridad de la informaci\u00f3n propias del entorno Cloud de AWS. Mantendr\u00e1 copias de respaldo peri\u00f3dicas y procedimientos de restauraci\u00f3n razonables. En caso de incidente que afecte materialmente la confidencialidad, integridad o disponibilidad, notificar\u00e1 al CONTRATANTE dentro de un plazo razonable. '
   + 'CL\u00c1USULA 9. PROTECCI\u00d3N DE DATOS PERSONALES Y TRANSFERENCIA INTERNACIONAL: Las Partes cumplir\u00e1n la Ley 1581 de 2012 y su reglamentaci\u00f3n (Decreto 1377 de 2013, compilado en el Decreto 1074 de 2015). El CONTRATANTE autoriza de forma expresa la transferencia y tratamiento internacional de Datos del Contratante en la regi\u00f3n us-east-1 de AWS (Estados Unidos) para la efectiva prestaci\u00f3n del Servicio. El CONTRATISTA actuar\u00e1 como Encargado o Responsable seg\u00fan corresponda y dispondr\u00e1 de una Pol\u00edtica de Tratamiento accesible para los titulares. '
   + 'CL\u00c1USULA 10. CONFIDENCIALIDAD: La informaci\u00f3n no p\u00fablica que una Parte entregue a la otra tendr\u00e1 el car\u00e1cter de confidencial. Las Partes se obligan a no divulgarla a terceros ni utilizarla para fines distintos a la ejecuci\u00f3n del contrato. Esta obligaci\u00f3n subsistir\u00e1 por cinco (5) a\u00f1os despu\u00e9s de terminado el contrato. '
-  + 'CL\u00c1USULA 11. PRECIO, FACTURACI\u00d3N, MORA Y SUSPENSI\u00d3N: 11.1. Valor y forma de pago. El CONTRATANTE pagar\u00e1 al CONTRATISTA la suma de ' + monthlyStr + ' mensuales, pagaderos los d\u00edas ' + payDay + ' de cada mes, durante la vigencia del presente contrato. 11.2. Exclusi\u00f3n de IVA. El servicio de computaci\u00f3n en la nube aqu\u00ed pactado se encuentra excluido del IVA de conformidad con el numeral 21 del art\u00edculo 476 del Estatuto Tributario. El CONTRATISTA facturar\u00e1 sin IVA indicando: \u201cServicio excluido de IVA \u2013 Art. 476-21 E.T.\u201d. Cualquier retenci\u00f3n en la fuente aplicable ser\u00e1 practicada por el CONTRATANTE conforme a las normas vigentes. 11.3. Facturaci\u00f3n. Cinco (5) d\u00edas calendario antes de la fecha de pago pactada, el CONTRATISTA generar\u00e1 y remitir\u00e1 al CONTRATANTE, v\u00eda correo electr\u00f3nico, la factura correspondiente al per\u00edodo mensual en curso. 11.4. Notificaciones de cobro. El proceso de cobro se realizar\u00e1 de la siguiente manera: Primera notificaci\u00f3n: El d\u00eda ' + payDay + ' (fecha de pago), se enviar\u00e1 un correo electr\u00f3nico recordando al CONTRATANTE la obligaci\u00f3n de pago. Segunda notificaci\u00f3n: Transcurridos cinco (5) d\u00edas calendario despu\u00e9s de la fecha de pago sin que se haya registrado el pago, se enviar\u00e1 un segundo recordatorio. A partir de este momento, se aplicar\u00e1 un recargo por mora. 11.5. Suspensi\u00f3n del servicio. Si transcurridos cinco (5) d\u00edas calendario adicionales despu\u00e9s de la segunda notificaci\u00f3n el CONTRATANTE no ha realizado el pago, el CONTRATISTA proceder\u00e1 a: a) Suspender el acceso al servicio de todas las cuentas de usuario asociadas al CONTRATANTE. b) Iniciar el proceso de cobro coactivo por la totalidad de los valores adeudados, incluyendo los recargos por mora generados. 11.6. Reactivaci\u00f3n del servicio. La reactivaci\u00f3n del servicio estar\u00e1 sujeta al pago total de las facturas pendientes, los recargos por mora y, de ser aplicable, un cargo de reactivaci\u00f3n. El CONTRATISTA dispondr\u00e1 de hasta tres (3) d\u00edas h\u00e1biles para restablecer el servicio una vez verificado el pago. PAR\u00c1GRAFO PRIMERO. Los porcentajes de recargo por mora ser\u00e1n los vigentes al momento de la causaci\u00f3n y estar\u00e1n disponibles para consulta del CONTRATANTE en la plataforma. PAR\u00c1GRAFO SEGUNDO. La suspensi\u00f3n del servicio por mora no exime al CONTRATANTE del pago de las mensualidades causadas durante el per\u00edodo de suspensi\u00f3n, salvo que se haya dado por terminado el contrato conforme a la Cl\u00e1usula 15 del presente documento. '
+  + 'CL\u00c1USULA 11. PRECIO, FACTURACI\u00d3N, MORA Y SUSPENSI\u00d3N: 11.1. Valor y forma de pago. El CONTRATANTE pagar\u00e1 al CONTRATISTA ' + pago.terms + ' 11.2. Exclusi\u00f3n de IVA. El servicio de computaci\u00f3n en la nube aqu\u00ed pactado se encuentra excluido del IVA de conformidad con el numeral 21 del art\u00edculo 476 del Estatuto Tributario. El CONTRATISTA facturar\u00e1 sin IVA indicando: \u201cServicio excluido de IVA \u2013 Art. 476-21 E.T.\u201d. Cualquier retenci\u00f3n en la fuente aplicable ser\u00e1 practicada por el CONTRATANTE conforme a las normas vigentes. 11.3. Facturaci\u00f3n. Cinco (5) d\u00edas calendario antes de la fecha de pago pactada, el CONTRATISTA generar\u00e1 y remitir\u00e1 al CONTRATANTE, v\u00eda correo electr\u00f3nico, la factura correspondiente ' + pago.invoiced + '. 11.4. Notificaciones de cobro. El proceso de cobro se realizar\u00e1 de la siguiente manera: Primera notificaci\u00f3n: ' + pago.payDate + ', se enviar\u00e1 un correo electr\u00f3nico recordando al CONTRATANTE la obligaci\u00f3n de pago. Segunda notificaci\u00f3n: Transcurridos cinco (5) d\u00edas calendario despu\u00e9s de la fecha de pago sin que se haya registrado el pago, se enviar\u00e1 un segundo recordatorio. A partir de este momento, se aplicar\u00e1 un recargo por mora. 11.5. Suspensi\u00f3n del servicio. Si transcurridos cinco (5) d\u00edas calendario adicionales despu\u00e9s de la segunda notificaci\u00f3n el CONTRATANTE no ha realizado el pago, el CONTRATISTA proceder\u00e1 a: a) Suspender el acceso al servicio de todas las cuentas de usuario asociadas al CONTRATANTE. b) Iniciar el proceso de cobro coactivo por la totalidad de los valores adeudados, incluyendo los recargos por mora generados. 11.6. Reactivaci\u00f3n del servicio. La reactivaci\u00f3n del servicio estar\u00e1 sujeta al pago total de las facturas pendientes, los recargos por mora y, de ser aplicable, un cargo de reactivaci\u00f3n. El CONTRATISTA dispondr\u00e1 de hasta tres (3) d\u00edas h\u00e1biles para restablecer el servicio una vez verificado el pago. PAR\u00c1GRAFO PRIMERO. Los porcentajes de recargo por mora ser\u00e1n los vigentes al momento de la causaci\u00f3n y estar\u00e1n disponibles para consulta del CONTRATANTE en la plataforma. PAR\u00c1GRAFO SEGUNDO. La suspensi\u00f3n del servicio por mora no exime al CONTRATANTE del pago de ' + pago.accrued + ' durante el per\u00edodo de suspensi\u00f3n, salvo que se haya dado por terminado el contrato conforme a la Cl\u00e1usula 15 del presente documento. '
   + 'CL\u00c1USULA 12. LIMITACI\u00d3N DE RESPONSABILIDAD: Salvo dolo o culpa grave, la responsabilidad total acumulada del CONTRATISTA frente al CONTRATANTE por cualquier causa relacionada con este contrato no exceder\u00e1 el monto efectivamente pagado por el CONTRATANTE durante los \u00faltimos doce (12) meses previos al evento que dio lugar a la reclamaci\u00f3n. En ning\u00fan caso el CONTRATISTA responder\u00e1 por lucro cesante, p\u00e9rdida de datos (salvo que derive de su dolo), ni da\u00f1os indirectos o consecuenciales. '
   + 'CL\u00c1USULA 13. CUMPLIMIENTO NORMATIVO Y FIRMA ELECTR\u00d3NICA: Las Partes reconocen la validez de los mensajes de datos, documentos y firmas electr\u00f3nicas de acuerdo con la Ley 527 de 1999 y el Decreto 2364 de 2012. Pueden utilizar plataformas de firma electr\u00f3nica para la formalizaci\u00f3n de este contrato y sus anexos. '
   + 'CL\u00c1USULA 14. CESI\u00d3N: El CONTRATANTE no podr\u00e1 ceder el contrato ni sus derechos/licencias sin autorizaci\u00f3n previa y escrita del CONTRATISTA. El CONTRATISTA podr\u00e1 ceder este contrato a afiliadas o en el marco de reorganizaciones empresariales, informando al CONTRATANTE. '

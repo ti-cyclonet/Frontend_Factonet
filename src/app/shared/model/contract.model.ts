@@ -1,9 +1,16 @@
+/** Plan de pagos pactado (Authoriza): cuotas que suman el valor del contrato. */
+export interface PaymentPlan {
+  type: 'FULL' | 'ADVANCE' | 'INSTALLMENTS' | 'CUSTOM';
+  installments: { number?: number; dueDate: string; amount: number }[];
+}
+
 export interface Contract {
   id: string;
   code: string;
   value: string;
   mode: string;
-  payday: number;
+  payday: number | null;
+  paymentPlan?: PaymentPlan | null;
   startDate: string;
   endDate: string;
   status: string;

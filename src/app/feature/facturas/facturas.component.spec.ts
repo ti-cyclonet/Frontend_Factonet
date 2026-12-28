@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 import Swal from 'sweetalert2';
 
-import { FacturasComponent } from './facturas.component';
+import { FacturasComponent, descripcionFactura } from './facturas.component';
 
 describe('FacturasComponent', () => {
   let component: FacturasComponent;
@@ -130,5 +130,13 @@ describe('FacturasComponent', () => {
     expect((dialogo.calls.mostRecent().args[0] as any).confirmButtonText).toBe('Pagar en línea');
     await Promise.resolve();
     expect(reporte).toHaveBeenCalled();
+  });
+});
+
+describe('descripcionFactura (detalle del PDF)', () => {
+  it('nombra el plan de cada factura y la cuota que cobra', () => {
+    expect(descripcionFactura({ paquete: 'CN-01 PRO', concepto: null })).toBe('Servicios de software - Paquete CN-01 PRO');
+    expect(descripcionFactura({ paquete: 'INOUT ON-PREMISE', concepto: 'Anticipo del contrato (50 %)' })).toBe('Anticipo del contrato (50 %) - INOUT ON-PREMISE');
+    expect(descripcionFactura({})).toBe('Servicios de software');
   });
 });

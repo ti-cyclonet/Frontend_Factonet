@@ -282,7 +282,7 @@
           <div class="contract-grid">
             <div><small>Código</small><strong>{{ activeContract.code }}</strong></div>
             <div><small>Paquete</small><strong>{{ activeContract.packageName }}</strong></div>
-            <div><small>Valor mensual</small><strong>{{ money(activeContract.monthlyValue) }}</strong></div>
+            <div><small>{{ activeContract.valueLabel }}</small><strong>{{ money(activeContract.monthlyValue) }}</strong></div>
             <div><small>Vigencia</small><strong>{{ longDate(activeContract.startDate) }} – {{ longDate(activeContract.endDate) }}</strong></div>
           </div>
           <p class="contract-desc" *ngIf="activeContract.description">{{ activeContract.description }}</p>
