@@ -49,6 +49,7 @@ interface Factura {
   periodoFin?: string;
   /** Qué se cobra cuando no es el plan (ej. "Destacado en CycloNet Market · 7 días"). */
   concepto?: string | null;
+  paquete?: string | null;
   /** IVA del plan: 'GRAVADO', 'EXCLUIDO' (con su fundamento en notaIva) o null si no se definió. */
   tratamientoIva?: 'GRAVADO' | 'EXCLUIDO' | null;
   notaIva?: string | null;
@@ -63,6 +64,13 @@ interface NotificationItem {
   alertType: 'A' | 'B';
   container: 0 | 1;
   visible: boolean;
+}
+
+/** Lo que se cobra, para el detalle del PDF: el concepto (o el servicio) y el plan contratado. */
+export function descripcionFactura(f: Pick<Factura, 'concepto' | 'paquete'>): string {
+  const plan = f.paquete?.trim();
+  if (f.concepto?.trim()) return f.concepto.trim() + (plan ? ` - ${plan}` : '');
+  return 'Servicios de software' + (plan ? ` - Paquete ${plan}` : '');
 }
 
 @Component({
@@ -200,7 +208,7 @@ export class FacturasComponent implements OnInit, OnDestroy {
       const baseFields = ['id', 'numero', 'cliente', 'fechaEmision', 'fechaVencimiento', 'fechaPago', 'total', 'estado', 'operationTypes', 'percentages', 'paymentVoucherUrl', 'rejectionReason',
         'clienteNit', 'clienteTipoPersona', 'clienteEmail', 'clienteContacto', 'clienteTelefono', 'clienteEmailContacto',
         'clienteTipoDocumento', 'clienteDireccion', 'clienteCiudad', 'clienteRegimen',
-        'contratoCode', 'contratoModo', 'contratoPrefijo', 'periodoInicio', 'periodoFin', 'concepto'];
+        'contratoCode', 'contratoModo', 'contratoPrefijo', 'periodoInicio', 'periodoFin', 'concepto', 'paquete'];
       
       // Datos de la factura que no son parámetros (no son columnas de valores)
       const noParametros = ['numeracion', 'tratamientoIva', 'notaIva'];
@@ -532,7 +540,7 @@ export class FacturasComponent implements OnInit, OnDestroy {
     // más ancha de su columna, así nada se monta sobre la columna vecina.
     y += 16;
     pdf.setFontSize(8);
-    const modoLabel: Record<string, string> = { 'MONTHLY': 'Mensual', 'BIMONTHLY': 'Bimestral', 'QUARTERLY': 'Trimestral', 'SEMIANNUAL': 'Semestral', 'ANNUAL': 'Anual' };
+    const modoLabel: Record<string, string> = { 'MONTHLY': 'Mensual', 'BIMONTHLY': 'Bimestral', 'QUARTERLY': 'Trimestral', 'SEMIANNUAL': 'Semestral', 'ANNUAL': 'Anual', 'PLAN': 'Plan de pagos' };
     const diasCobrados = this.calculateDaysBetween(factura.periodoInicio, factura.periodoFin);
     const izquierda: [string, string][] = [
       ['Fecha de expedición:', this.formatDate(factura.fechaEmision)],
@@ -629,7 +637,8 @@ export class FacturasComponent implements OnInit, OnDestroy {
     pdf.rect(margin, y, pageW - margin * 2, 8, 'D');
     pdf.setFont('helvetica', 'normal');
     pdf.text('1', margin + 6, y + 6);
-    pdf.text('Servicios de software - Paquete Cyclon Plus [+]', margin + 20, y + 6);
+    // Antes decía "Cyclon Plus" en todas las facturas
+    pdf.text(ajustar(descripcionFactura(factura), rightCol - 80 - (margin + 20)), margin + 20, y + 6);
     const formattedTotal = '$' + factura.total.toLocaleString('es-CO', { minimumFractionDigits: 2 });
     pdf.text(formattedTotal, rightCol - 55, y + 6, { align: 'right' });
     pdf.text(formattedTotal, rightCol - 3, y + 6, { align: 'right' });

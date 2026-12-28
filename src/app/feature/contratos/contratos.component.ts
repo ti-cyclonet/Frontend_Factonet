@@ -7,7 +7,7 @@ import { InvoiceRefreshService } from '../../shared/services/invoice-refresh.ser
 import { Contract } from '../../shared/model/contract.model';
 import Swal from 'sweetalert2';
 import jsPDF from 'jspdf';
-import { getAnexosText, getContractBodyText, getContractVars, numberToWords, writeContractToPDF, contractPdfBase64 } from '../../shared/utils/contract-document';
+import { getAnexosText, getContractBodyText, getContractVars, numberToWords, writeContractToPDF, contractPdfBase64, installmentLabel, paymentLabel } from '../../shared/utils/contract-document';
 
 // Pipe personalizado para reemplazar
 import { Pipe, PipeTransform } from '@angular/core';
@@ -320,6 +320,9 @@ export class ContratosComponent implements OnInit, OnDestroy {
   /**
    * Genera el contenido HTML del contrato.
    */
+  readonly paymentLabel = paymentLabel;
+  readonly installmentLabel = installmentLabel;
+
   private getContractVars(contrato: Contract) {
     return getContractVars(contrato);
   }
@@ -817,7 +820,7 @@ export class ContratosComponent implements OnInit, OnDestroy {
         <div style="margin: 16px 0; padding: 12px; background: #f8f9fa; border-radius: 8px; font-size: 12px; text-align: left;">
           <p style="margin:0;"><strong>Paquete:</strong> ${contrato.package?.name || 'N/A'}</p>
           <p style="margin:4px 0 0;"><strong>Valor:</strong> $${Number(contrato.value || 0).toLocaleString('es-CO')} COP</p>
-          <p style="margin:4px 0 0;"><strong>Modo:</strong> ${contrato.mode}</p>
+          <p style="margin:4px 0 0;"><strong>Forma de pago:</strong> ${paymentLabel(contrato)}</p>
         </div>
         <label style="font-size: 13px; cursor: pointer;">
           <input type="checkbox" id="swal-accept-terms" style="margin-right: 6px;">
