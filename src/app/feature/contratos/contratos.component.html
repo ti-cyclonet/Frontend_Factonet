@@ -90,8 +90,8 @@
                 </span>
               </td>
               <td class="d-none d-md-table-cell">$ {{ ((+contrato.value || 0) | number:'1.0-0' || '0') | replace:',':'.' }},oo</td>
-              <td class="d-none d-xl-table-cell">{{ (contrato.mode | es) || 'N/A' }}</td>
-              <td class="d-none d-xl-table-cell">{{ contrato.payday }}</td>
+              <td class="d-none d-xl-table-cell">{{ paymentLabel(contrato) || 'N/A' }}</td>
+              <td class="d-none d-xl-table-cell">{{ contrato.paymentPlan ? '—' : contrato.payday }}</td>
               <td class="d-none d-xl-table-cell">{{ contrato.startDate }}</td>
               <td class="d-none d-xl-table-cell">{{ contrato.endDate }}</td>
               <td class="d-none d-md-table-cell">
@@ -205,7 +205,10 @@
             <!-- Modalidad -->
             <div class="info-section">
               <label class="info-label">Modalidad</label>
-              <div class="info-value">{{ (modalContrato.mode | es) || 'N/A' }}</div>
+              <div class="info-value">{{ paymentLabel(modalContrato) || 'N/A' }}</div>
+              <div class="info-value" *ngFor="let q of modalContrato.paymentPlan?.installments || []; let i = index">
+                <small>{{ installmentLabel(modalContrato, i) }} · {{ q.dueDate }} · <strong>$ {{ (q.amount | number:'1.0-0' || '0') | replace:',':'.' }}</strong></small>
+              </div>
             </div>
 
             <!-- Valor y día de pago -->
@@ -218,8 +221,8 @@
               </div>
               <div class="col-6">
                 <div class="value-box text-center">
-                  <div class="value-amount text-primary fw-bold">{{ modalContrato.payday }}</div>
-                  <div class="value-label">Día de pago</div>
+                  <div class="value-amount text-primary fw-bold">{{ modalContrato.paymentPlan ? modalContrato.paymentPlan.installments.length : modalContrato.payday }}</div>
+                  <div class="value-label">{{ modalContrato.paymentPlan ? (modalContrato.paymentPlan.installments.length === 1 ? 'Pago' : 'Pagos') : 'Día de pago' }}</div>
                 </div>
               </div>
             </div>

@@ -1,3 +1,4 @@
+import { paymentLabel } from '../../shared/utils/contract-document';
 import { isClientRole } from '../../shared/utils/roles';
 import { Component, HostListener, Inject, NgZone, OnDestroy, OnInit, PLATFORM_ID } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
@@ -120,7 +121,7 @@ export class HomeComponent implements OnInit, OnDestroy {
   /** Cliente: tarjeta para conocer FactoNet como servicio (se puede cerrar). */
   showUpsell = false;
 
-  activeContract: { code: string; packageName: string; description: string; monthlyValue: number; startDate: string; endDate: string; status: string; id?: string; clientSignedAt?: string | null; adminSignedAt?: string | null; pdfUrl?: string | null } | null = null;
+  activeContract: { code: string; packageName: string; description: string; monthlyValue: number; valueLabel: string; startDate: string; endDate: string; status: string; id?: string; clientSignedAt?: string | null; adminSignedAt?: string | null; pdfUrl?: string | null } | null = null;
 
   monthsChart: ChartData<'bar'> = { labels: [], datasets: [] };
   monthsChartOptions: ChartConfiguration<'bar'>['options'] = {
@@ -445,6 +446,7 @@ export class HomeComponent implements OnInit, OnDestroy {
           packageName: contract.package?.name || contract.packageName || 'N/A',
           description: contract.package?.description || '',
           monthlyValue: contract.mode === 'MONTHLY' ? value / 12 : value,
+          valueLabel: contract.paymentPlan ? `Valor total · ${paymentLabel(contract).toLowerCase()}` : contract.mode === 'MONTHLY' ? 'Valor mensual' : 'Valor anual',
           startDate: contract.startDate,
           endDate: contract.endDate,
           status: contract.status,
@@ -508,7 +510,7 @@ export class HomeComponent implements OnInit, OnDestroy {
           <p>Al firmar, aceptas los términos del contrato <strong>${this.activeContract.code}</strong>.</p>
           <div style="padding: 12px; background: #f8f9fa; border-radius: 8px; font-size: 13px; margin-bottom: 12px;">
             <p style="margin:0;"><strong>Paquete:</strong> ${this.activeContract.packageName}</p>
-            <p style="margin:4px 0 0;"><strong>Valor:</strong> $${this.activeContract.monthlyValue.toLocaleString('es-CO')} COP/mes</p>
+            <p style="margin:4px 0 0;"><strong>${this.activeContract.valueLabel}:</strong> $${this.activeContract.monthlyValue.toLocaleString('es-CO')} COP</p>
           </div>
           <label style="font-size: 13px; cursor: pointer;">
             <input type="checkbox" id="swal-accept-terms" style="margin-right: 6px;">
