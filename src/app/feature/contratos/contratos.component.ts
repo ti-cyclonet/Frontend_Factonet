@@ -5,7 +5,10 @@ import { FactonetService } from '../../shared/services/factonet/factonet.service
 import { ContractPdfService } from '../../shared/services/contract-pdf.service';
 import { InvoiceRefreshService } from '../../shared/services/invoice-refresh.service';
 import { Contract, ContractNoveltyType } from '../../shared/model/contract.model';
-import { filtrosDeNovedad, nivelNovedad, novedadesPrimero, textoNovedad } from './contrato-novedades';
+import { TipoAccion, nivelNovedad, novedadesPrimero, textoNovedad } from './contrato-novedades';
+import { ContratosNovedadesComponent } from './contratos-novedades.component';
+import { Router } from '@angular/router';
+import { ROOT_INVOICES } from '../../config/config';
 import Swal from 'sweetalert2';
 import jsPDF from 'jspdf';
 import { getAnexosText, getContractBodyText, getContractVars, numberToWords, writeContractToPDF, contractPdfBase64, installmentLabel, paymentLabel } from '../../shared/utils/contract-document';
@@ -24,7 +27,7 @@ export class ReplacePipe implements PipeTransform {
 @Component({
   selector: 'app-contratos', 
   standalone: true,
-  imports: [CommonModule, ReplacePipe, EsLabelPipe],
+  imports: [CommonModule, ReplacePipe, EsLabelPipe, ContratosNovedadesComponent],
   templateUrl: './contratos.component.html', 
   styleUrls: ['./contratos.component.css'] 
 })
@@ -88,10 +91,10 @@ export class ContratosComponent implements OnInit, OnDestroy {
     return ['MONTHLY', 'SEMIANNUAL', 'ANNUAL', 'PLAN'].filter(m => has.has(m));
   });
 
-  /** '' todos · 'ANY' cualquier novedad · o una novedad puntual. */
-  novedad: '' | 'ANY' | ContractNoveltyType = '';
-  novedadOptions = computed(() => filtrosDeNovedad(this.contratos()));
-  novedadTotal = computed(() => this.contratos().filter(c => c.novelties?.length).length);
+  /** '' todos · o una novedad puntual, elegida en la bandeja: filtra también la tabla. */
+  novedad: '' | ContractNoveltyType = '';
+  /** La lista ya llegó: antes de eso no se puede decir que no hay novedades. */
+  loaded = signal(false);
   readonly textoNovedad = textoNovedad;
   readonly nivelNovedad = nivelNovedad;
 
@@ -103,23 +106,32 @@ export class ContratosComponent implements OnInit, OnDestroy {
     return c.paymentPlan?.installments?.length ? 'PLAN' : c.mode;
   }
 
-  setNovedad(value: '' | 'ANY' | ContractNoveltyType): void {
-    this.novedad = this.novedad === value ? '' : value;
+  setNovedad(value: '' | ContractNoveltyType): void {
+    this.novedad = value;
     this.applyFilters();
   }
 
-  /** Título de grupo encima de la fila donde empiezan los que tienen novedades y donde empiezan los demás. */
-  grupo(i: number): 'Con novedades' | 'Sin novedades' | null {
-    const list = this.filteredContratos();
-    if (!list[0]?.novelties?.length) return null;
-    const con = !!list[i].novelties?.length;
-    if (i > 0 && !!list[i - 1].novelties?.length === con) return null;
-    return con ? 'Con novedades' : 'Sin novedades';
+  /** Botones de la bandeja de novedades. */
+  atender(tipo: TipoAccion, contrato: Contract): void {
+    if (tipo === 'facturas') this.router.navigate(['/' + ROOT_INVOICES], { queryParams: { contrato: contrato.code } });
+    else if (tipo === 'emitir') this.emitir(contrato);
+    else if (tipo === 'firmar') this.signContractAsAdmin(contrato);
+    else this.viewContrato(contrato);
   }
 
-  cuantos(grupo: string): number {
-    const con = this.filteredContratos().filter(c => c.novelties?.length).length;
-    return grupo === 'Con novedades' ? con : this.filteredContratos().length - con;
+  /** Genera el PDF y emite el contrato; si el PDF ya existe, solo falta emitirlo. */
+  private emitir(contrato: Contract): void {
+    if (!contrato.pdfUrl) {
+      this.generateContractPDF(contrato);
+      return;
+    }
+    this.factonetService.issueContract(contrato.id).subscribe({
+      next: () => {
+        this.loadContratos();
+        Swal.fire('Emitido', `El contrato ${contrato.code} quedó emitido.`, 'success');
+      },
+      error: (e) => Swal.fire('Error', mensajeDeError(e, 'No se pudo emitir el contrato. Intenta de nuevo.'), 'error'),
+    });
   }
 
   private clickListener?: () => void;
@@ -150,7 +162,8 @@ export class ContratosComponent implements OnInit, OnDestroy {
     private cdr: ChangeDetectorRef,
     private factonetService: FactonetService,
     private contractPdfService: ContractPdfService,
-    private invoiceRefreshService: InvoiceRefreshService
+    private invoiceRefreshService: InvoiceRefreshService,
+    private router: Router
   ) { 
     // Las signals reemplazan la necesidad de inicializar arrays vacíos aquí
   }
@@ -187,9 +200,10 @@ export class ContratosComponent implements OnInit, OnDestroy {
         });
         
         this.contratos.set(contratosOrdenados);
+        this.loaded.set(true);
         // Tras un cambio, la opción elegida puede haber desaparecido
         const n = this.novedad;
-        if (n === 'ANY' ? !this.novedadTotal() : !this.novedadOptions().some(o => o.type === n)) this.novedad = '';
+        if (!contratosOrdenados.some(c => c.novelties?.some((x: { type: string }) => x.type === n))) this.novedad = '';
         if (!this.statusOptions().includes(this.filters.status)) this.filters.status = '';
         this.applyFilters();
         // Limpiar y actualizar contratos con PDF
@@ -479,7 +493,7 @@ export class ContratosComponent implements OnInit, OnDestroy {
 
     if (this.novedad) {
       const type = this.novedad;
-      result = result.filter(c => type === 'ANY' ? !!c.novelties?.length : c.novelties?.some(n => n.type === type));
+      result = result.filter(c => c.novelties?.some(n => n.type === type));
     }
     if (this.filters.app) result = result.filter(c => this.appKey(c) === this.filters.app);
     if (this.filters.mode) result = result.filter(c => this.modeKey(c) === this.filters.mode);

@@ -1,4 +1,9 @@
 <div class="floating-container">
+  <!-- Lo primero que ve el administrador: qué contratos atender (como los pagos por verificar en Facturas) -->
+  <app-contratos-novedades *ngIf="userRol === 'adminFactonet' && loaded()" [contratos]="contratos()" [filtro]="novedad"
+    [puedeFirmar]="isAuthorizedSigner" [ocupado]="generatingPDF()"
+    (filtroChange)="setNovedad($event)" (accion)="atender($event.tipo, $event.contrato)"></app-contratos-novedades>
+
   <div class="outer-container">
     <!-- Title + Action Icons -->
     <div class="inner-container d-flex justify-content-between align-items-center" id="cuadro1" style="border-bottom: 4px solid #2782d8; padding-bottom: 10px;">
@@ -70,18 +75,6 @@
     
     <!-- Tabla de contratos -->
     <div class="inner-container">
-      <!-- Filtro por novedad -->
-      <div class="novedad-filtros" role="group" aria-label="Filtrar por novedad" *ngIf="novedadTotal() > 0">
-        <button type="button" class="novedad-filtro" [class.active]="!novedad" [attr.aria-pressed]="!novedad" (click)="novedad && setNovedad('')">
-          Todos <span>{{ contratos().length }}</span>
-        </button>
-        <button type="button" class="novedad-filtro" [class.active]="novedad === 'ANY'" [attr.aria-pressed]="novedad === 'ANY'" (click)="setNovedad('ANY')">
-          Con novedades <span>{{ novedadTotal() }}</span>
-        </button>
-        <button type="button" class="novedad-filtro" *ngFor="let o of novedadOptions()" [class.active]="novedad === o.type" [attr.aria-pressed]="novedad === o.type" (click)="setNovedad(o.type)">
-          <i class="punto" [class.grave]="o.grave" aria-hidden="true"></i>{{ o.label }} <span>{{ o.count }}</span>
-        </button>
-      </div>
       <div class="table-responsive">
         <table class="table table-striped">
           <thead>
@@ -100,10 +93,7 @@
             </tr>
           </thead>
           <tbody>
-            <ng-container *ngFor="let contrato of filteredContratos(); trackBy: trackById; let i = index">
-            <tr class="fila-grupo" *ngIf="grupo(i) as g">
-              <td colspan="11">{{ g }} <span>{{ cuantos(g) }}</span></td>
-            </tr>
+            <ng-container *ngFor="let contrato of filteredContratos(); trackBy: trackById">
             <tr [class.con-novedad]="contrato.novelties?.length" [class.grave]="nivelNovedad(contrato) === 0"
                 [class.selected]="selectedContrato() === contrato"
                 (click)="setSelectedContrato(contrato)">

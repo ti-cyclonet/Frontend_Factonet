@@ -1,11 +1,26 @@
-<div class="acc">
-  <header class="acc-head">
+<div class="floating-container">
+<div class="outer-container">
+  <!-- Título y acciones de la pestaña, como en Contratos y Facturas -->
+  <header class="inner-container acc-head">
     <div>
-      <h2>Contabilidad</h2>
+      <h3 class="card-title">Contabilidad</h3>
       <p *ngIf="company">{{ company.name }}<span *ngIf="company.nit"> · NIT {{ company.nit }}</span></p>
+    </div>
+    <div class="acc-head-actions" *ngIf="ready">
+      <button type="button" class="btn-icon-circle" *ngIf="hasFilters" (click)="showFilters = !showFilters" [attr.aria-expanded]="showFilters"
+              [title]="showFilters ? 'Ocultar filtros' : 'Mostrar filtros'" [attr.aria-label]="showFilters ? 'Ocultar filtros' : 'Mostrar filtros'">
+        <svg width="18" height="18" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true"><use [attr.xlink:href]="'./assets/icons/bootstrap-icons.svg#' + (showFilters ? 'funnel-fill' : 'funnel')" /></svg>
+      </button>
+      <button type="button" class="btn-icon-circle" *ngIf="newLabel as label" (click)="openNew()" [title]="label" [attr.aria-label]="label">
+        <svg width="18" height="18" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true"><use xlink:href="./assets/icons/bootstrap-icons.svg#plus-lg" /></svg>
+      </button>
+      <button type="button" class="btn-icon-circle" *ngIf="tab === 'resumen' && isCyclonet" [disabled]="busy" (click)="sync()" title="Sincronizar facturas de Authoriza" aria-label="Sincronizar facturas de Authoriza">
+        <svg width="18" height="18" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true"><use xlink:href="./assets/icons/bootstrap-icons.svg#arrow-repeat" /></svg>
+      </button>
     </div>
   </header>
 
+  <div class="inner-container acc">
   <p class="acc-muted" *ngIf="loading">Cargando…</p>
 
   <div class="acc-off" *ngIf="!loading && !enabled">
@@ -52,7 +67,7 @@
     <section *ngIf="tab === 'resumen'" class="acc-panel">
       <div class="acc-row">
         <label class="acc-inline">Mes <input type="month" [(ngModel)]="month" (change)="loadSummary()"></label>
-        <button type="button" class="btn btn-primary btn-sm" *ngIf="isCyclonet" [disabled]="busy" (click)="sync()">{{ busy ? 'Sincronizando…' : 'Sincronizar facturas de Authoriza' }}</button>
+        <span class="acc-muted" *ngIf="busy">Trabajando…</span>
       </div>
       <p class="acc-note" *ngIf="syncResult">
         ✓ {{ syncResult.created }} asiento(s) nuevo(s) de {{ syncResult.invoices }} factura(s) revisada(s).
@@ -64,7 +79,7 @@
         <div class="acc-kpi" [class.neg]="er.utilidad < 0"><small>{{ er.utilidad < 0 ? 'Pérdida' : 'Utilidad' }} del mes</small><b>{{ money(er.utilidad) }}</b></div>
       </div>
       <p class="acc-muted" *ngIf="isCyclonet">
-        Las facturas y los pagos verificados de CycloNet se contabilizan solos cada 30 minutos (o con el botón).
+        Las facturas y los pagos verificados de CycloNet se contabilizan solos cada 30 minutos (o con el botón de sincronizar, arriba).
         <span *ngIf="company?.autoFrom">Desde el {{ company?.autoFrom }}.</span>
       </p>
 
@@ -114,7 +129,7 @@
 
     <!-- ═══ Comprobantes ═══ -->
     <section *ngIf="tab === 'comprobantes'" class="acc-panel">
-      <div class="acc-row acc-filters">
+      <div class="acc-row acc-filters bg-warning bg-opacity-10 rounded p-3 border border-primary border-opacity-25" *ngIf="showFilters">
         <label>Desde <input type="date" [(ngModel)]="filters.from"></label>
         <label>Hasta <input type="date" [(ngModel)]="filters.to"></label>
         <label>Tipo
@@ -124,9 +139,9 @@
           <select [(ngModel)]="filters.status"><option value="">Todos</option><option value="BORRADOR">Borrador</option><option value="CONTABILIZADO">Contabilizado</option><option value="ANULADO">Anulado</option></select>
         </label>
         <label>Buscar <input [(ngModel)]="filters.q" placeholder="Descripción"></label>
-        <button type="button" class="btn btn-outline-primary btn-sm" (click)="loadVouchers()">Filtrar</button>
-        <button type="button" class="btn btn-primary btn-sm" (click)="newVoucher()">+ Nuevo comprobante</button>
+        <button type="button" class="btn btn-primary" (click)="loadVouchers()">Filtrar</button>
       </div>
+      <p class="acc-muted" *ngIf="!showFilters">Comprobantes del {{ filters.from }} al {{ filters.to }}. Cambia las fechas en los filtros.</p>
 
       <!-- Nuevo comprobante -->
       <div class="acc-form" *ngIf="form">
@@ -315,7 +330,7 @@
 
     <!-- ═══ Reportes ═══ -->
     <section *ngIf="tab === 'reportes'" class="acc-panel">
-      <div class="acc-row acc-filters">
+      <div class="acc-row acc-filters bg-warning bg-opacity-10 rounded p-3 border border-primary border-opacity-25">
         <label>Reporte
           <select [(ngModel)]="report">
             <option value="resultados">Estado de resultados</option><option value="situacion">Estado de situación financiera</option>
@@ -326,7 +341,7 @@
         <label>{{ report === 'situacion' ? 'A la fecha' : 'Hasta' }} <input type="date" [(ngModel)]="rTo"></label>
         <label *ngIf="report === 'mayor'">Cuenta <input list="acc-todas" [(ngModel)]="rAccount" class="code"></label>
         <datalist id="acc-todas"><option *ngFor="let a of accounts" [value]="a.code">{{ a.code }} · {{ a.name }}</option></datalist>
-        <button type="button" class="btn btn-primary btn-sm" (click)="runReport()">Generar</button>
+        <button type="button" class="btn btn-primary" (click)="runReport()">Generar</button>
       </div>
 
       <ng-container *ngIf="reportData as d">
@@ -381,12 +396,14 @@
 
     <!-- ═══ Plan de cuentas ═══ -->
     <section *ngIf="tab === 'cuentas'" class="acc-panel">
-      <div class="acc-row acc-filters">
+      <div class="acc-row acc-filters bg-warning bg-opacity-10 rounded p-3 border border-primary border-opacity-25" *ngIf="showFilters">
         <label class="grow">Buscar <input [(ngModel)]="accFilter" placeholder="Código o nombre"></label>
+      </div>
+      <div class="acc-row">
         <button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="!!accFilter.trim()" (click)="expandAll(true)">Expandir todo</button>
         <button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="!!accFilter.trim()" (click)="expandAll(false)">Contraer todo</button>
       </div>
-      <div class="acc-form">
+      <div class="acc-form" *ngIf="showNew">
         <strong>Nueva subcuenta o auxiliar</strong>
         <div class="acc-row">
           <label>Código <input [(ngModel)]="newAccount.code" class="code" placeholder="51353501" inputmode="numeric"></label>
@@ -415,7 +432,7 @@
 
     <!-- ═══ Terceros ═══ -->
     <section *ngIf="tab === 'terceros'" class="acc-panel">
-      <div class="acc-form">
+      <div class="acc-form" *ngIf="showNew">
         <strong>Nuevo tercero</strong>
         <div class="acc-row">
           <label>Tipo <select [(ngModel)]="newTp.idType"><option value="13">Cédula</option><option value="31">NIT</option><option value="22">Cédula de extranjería</option><option value="41">Pasaporte</option></select></label>
@@ -425,9 +442,9 @@
           <button type="button" class="btn btn-primary btn-sm" [disabled]="busy" (click)="saveThirdParty()">Guardar</button>
         </div>
       </div>
-      <div class="acc-row acc-filters">
+      <div class="acc-row acc-filters bg-warning bg-opacity-10 rounded p-3 border border-primary border-opacity-25" *ngIf="showFilters">
         <label class="grow">Buscar <input [(ngModel)]="tpFilter" (keyup.enter)="loadThirdParties()" placeholder="Nombre o documento"></label>
-        <button type="button" class="btn btn-outline-primary btn-sm" (click)="loadThirdParties()">Buscar</button>
+        <button type="button" class="btn btn-primary" (click)="loadThirdParties()">Buscar</button>
       </div>
       <div class="acc-table-wrap">
         <table class="acc-table acc-cards">
@@ -451,4 +468,6 @@
       </div>
     </section>
   </ng-container>
+  </div>
+</div>
 </div>

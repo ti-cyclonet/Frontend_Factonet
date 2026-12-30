@@ -135,8 +135,24 @@ export class ContabilidadComponent implements OnInit {
     });
   }
 
+  /** Filtros y formulario de creación ocultos hasta que se piden, como en Contratos y Facturas. */
+  showFilters = false;
+  showNew = false;
+  get hasFilters(): boolean { return ['comprobantes', 'cuentas', 'terceros'].includes(this.tab); }
+  /** Qué crea el botón «+» en esta pestaña (null: no hay nada que crear). */
+  get newLabel(): string | null {
+    return ({ comprobantes: 'Nuevo comprobante', cuentas: 'Nueva cuenta', terceros: 'Nuevo tercero' } as Partial<Record<Tab, string>>)[this.tab] ?? null;
+  }
+
+  openNew(): void {
+    if (this.tab === 'comprobantes') this.newVoucher();
+    else this.showNew = !this.showNew;
+  }
+
   setTab(t: Tab): void {
     this.tab = t;
+    this.showFilters = false;
+    this.showNew = false;
     if (t === 'comprobantes') this.loadVouchers();
     if (t === 'reportes' && !this.reportData) this.runReport();
     if (t === 'periodos') this.loadPeriods();
