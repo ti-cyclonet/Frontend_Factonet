@@ -4,7 +4,8 @@ import { CommonModule } from '@angular/common';
 import { FactonetService } from '../../shared/services/factonet/factonet.service';
 import { ContractPdfService } from '../../shared/services/contract-pdf.service';
 import { InvoiceRefreshService } from '../../shared/services/invoice-refresh.service';
-import { Contract } from '../../shared/model/contract.model';
+import { Contract, ContractNoveltyType } from '../../shared/model/contract.model';
+import { filtrosDeNovedad, nivelNovedad, novedadesPrimero, textoNovedad } from './contrato-novedades';
 import Swal from 'sweetalert2';
 import jsPDF from 'jspdf';
 import { getAnexosText, getContractBodyText, getContractVars, numberToWords, writeContractToPDF, contractPdfBase64, installmentLabel, paymentLabel } from '../../shared/utils/contract-document';
@@ -58,7 +59,9 @@ export class ContratosComponent implements OnInit, OnDestroy {
     code: '',
     user: '',
     package: '',
-    billable: ''
+    billable: '',
+    app: '',
+    mode: ''
   };
   filteredContratos = signal<Contract[]>([]);
   /** Paquetes presentes en los contratos cargados, para el filtro. */
@@ -67,6 +70,58 @@ export class ContratosComponent implements OnInit, OnDestroy {
       .sort((a, b) => a.localeCompare(b))
   );
   
+  /** Estados, aplicaciones y formas de pago presentes: ninguna opción deja la lista vacía por sí sola. */
+  statusOptions = computed(() => {
+    const has = new Set(this.contratos().map(c => c.status));
+    return this.contractStatuses.filter(s => has.has(s));
+  });
+  appOptions = computed(() => {
+    const apps = new Map<string, string>();
+    for (const c of this.contratos()) {
+      const key = this.appKey(c);
+      if (key && !apps.has(key)) apps.set(key, String(c.package.targetApplication).trim());
+    }
+    return [...apps].map(([key, label]) => ({ key, label })).sort((a, b) => a.label.localeCompare(b.label));
+  });
+  modeOptions = computed(() => {
+    const has = new Set(this.contratos().map(c => this.modeKey(c)));
+    return ['MONTHLY', 'SEMIANNUAL', 'ANNUAL', 'PLAN'].filter(m => has.has(m));
+  });
+
+  /** '' todos · 'ANY' cualquier novedad · o una novedad puntual. */
+  novedad: '' | 'ANY' | ContractNoveltyType = '';
+  novedadOptions = computed(() => filtrosDeNovedad(this.contratos()));
+  novedadTotal = computed(() => this.contratos().filter(c => c.novelties?.length).length);
+  readonly textoNovedad = textoNovedad;
+  readonly nivelNovedad = nivelNovedad;
+
+  private appKey(c: Contract): string {
+    return String(c.package?.targetApplication || '').trim().toLowerCase();
+  }
+
+  private modeKey(c: Contract): string {
+    return c.paymentPlan?.installments?.length ? 'PLAN' : c.mode;
+  }
+
+  setNovedad(value: '' | 'ANY' | ContractNoveltyType): void {
+    this.novedad = this.novedad === value ? '' : value;
+    this.applyFilters();
+  }
+
+  /** Título de grupo encima de la fila donde empiezan los que tienen novedades y donde empiezan los demás. */
+  grupo(i: number): 'Con novedades' | 'Sin novedades' | null {
+    const list = this.filteredContratos();
+    if (!list[0]?.novelties?.length) return null;
+    const con = !!list[i].novelties?.length;
+    if (i > 0 && !!list[i - 1].novelties?.length === con) return null;
+    return con ? 'Con novedades' : 'Sin novedades';
+  }
+
+  cuantos(grupo: string): number {
+    const con = this.filteredContratos().filter(c => c.novelties?.length).length;
+    return grupo === 'Con novedades' ? con : this.filteredContratos().length - con;
+  }
+
   private clickListener?: () => void;
 
   // Propiedad para el contrato del modal
@@ -132,6 +187,10 @@ export class ContratosComponent implements OnInit, OnDestroy {
         });
         
         this.contratos.set(contratosOrdenados);
+        // Tras un cambio, la opción elegida puede haber desaparecido
+        const n = this.novedad;
+        if (n === 'ANY' ? !this.novedadTotal() : !this.novedadOptions().some(o => o.type === n)) this.novedad = '';
+        if (!this.statusOptions().includes(this.filters.status)) this.filters.status = '';
         this.applyFilters();
         // Limpiar y actualizar contratos con PDF
         this.contractsWithPDF.clear();
@@ -416,8 +475,14 @@ export class ContratosComponent implements OnInit, OnDestroy {
    * Applies filters to the contracts list
    */
   applyFilters(): void {
-    let result = [...this.contratos()];
+    let result = novedadesPrimero(this.contratos());
 
+    if (this.novedad) {
+      const type = this.novedad;
+      result = result.filter(c => type === 'ANY' ? !!c.novelties?.length : c.novelties?.some(n => n.type === type));
+    }
+    if (this.filters.app) result = result.filter(c => this.appKey(c) === this.filters.app);
+    if (this.filters.mode) result = result.filter(c => this.modeKey(c) === this.filters.mode);
     if (this.filters.status) {
       result = result.filter(c => c.status === this.filters.status);
     }
@@ -443,7 +508,8 @@ export class ContratosComponent implements OnInit, OnDestroy {
   }
 
   clearFilters(): void {
-    this.filters = { status: '', code: '', user: '', package: '', billable: '' };
+    this.filters = { status: '', code: '', user: '', package: '', billable: '', app: '', mode: '' };
+    this.novedad = '';
     this.applyFilters();
   }
 
