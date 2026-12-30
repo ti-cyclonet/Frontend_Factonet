@@ -4,6 +4,18 @@ export interface PaymentPlan {
   installments: { number?: number; dueDate: string; amount: number }[];
 }
 
+export type ContractNoveltyType =
+  | 'SUSPENDED' | 'OVERDUE' | 'EXPIRED' | 'PAYMENT_REVIEW' | 'EXPIRING' | 'ISSUE_PENDING' | 'CYCLONET_SIGNATURE' | 'CLIENT_SIGNATURE';
+
+/** Algo del contrato que pide atención (lo calcula Authoriza). */
+export interface ContractNovelty {
+  type: ContractNoveltyType;
+  severity: 'high' | 'medium';
+  days?: number;
+  count?: number;
+  amount?: number;
+}
+
 export interface Contract {
   id: string;
   code: string;
@@ -26,6 +38,8 @@ export interface Contract {
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
+  /** Solo llega al administrador. */
+  novelties?: ContractNovelty[];
   user: ContractUser;
   package: ContractPackage;
 }
