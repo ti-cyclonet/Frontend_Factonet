@@ -1,5 +1,9 @@
 <div class="floating-container">
-<div class="outer-container">
+<!-- Lo primero: qué hay por atender, como en Contratos y Facturas -->
+<app-contabilidad-novedades *ngIf="ready && (novedades || novedadesFallo)" [novedades]="novedades || []" [fallo]="novedadesFallo"
+  (atender)="atender($event)" (reintentar)="novelties.refresh()"></app-contabilidad-novedades>
+
+<div class="outer-container" #cuerpo>
   <!-- Título y acciones de la pestaña, como en Contratos y Facturas -->
   <header class="inner-container acc-head">
     <div>

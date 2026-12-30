@@ -101,6 +101,7 @@
 /* ═══ Celular ═══ */
 @media (max-width: 640px) {
   .floating-container { padding: 0; }
+  app-contabilidad-novedades { display: block; padding: 0.5rem 0.5rem 0; }
   .outer-container { margin: 0; padding: 0.5rem; border-radius: 0; }
   .acc { padding: 0.9rem 0.75rem 1.25rem; gap: 0.8rem; }
   .card-title { font-size: 1.35rem; }
