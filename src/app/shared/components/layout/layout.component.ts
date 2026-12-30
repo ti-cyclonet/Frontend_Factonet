@@ -11,6 +11,8 @@ import { Application } from '../../model/application.model';
 import { ApplicationsService } from '../../services/applications/applications.service';
 import { ParametrosGlobalesService } from '../../services/parametros-globales/parametros-globales.service';
 import { FactonetService } from '../../services/factonet/factonet.service';
+import { AccountingNoveltiesService } from '../../services/accounting-novelties.service';
+import { isAccountingRole } from '../../utils/roles';
 import { InvoiceRefreshService } from '../../services/invoice-refresh.service';
 import { LoadingService } from '../../services/loading.service';
 import { NAME_APP_SHORT } from '../../../config/config';
@@ -41,6 +43,7 @@ export default class LayoutComponent implements OnInit {
     private parametrosService: ParametrosGlobalesService,
     private factonetService: FactonetService,
     private invoiceRefreshService: InvoiceRefreshService,
+    private accountingNovelties: AccountingNoveltiesService,
     private loadingService: LoadingService,
     private router: Router,
     readonly calculator: CalculatorPanelService
@@ -61,6 +64,16 @@ export default class LayoutComponent implements OnInit {
     this.invoiceRefreshService.refresh$.subscribe(() => {
       this.updateInvoiceBadge();
     });
+
+    // Punto de Contabilidad: se apaga solo al resolver la última novedad
+    this.accountingNovelties.novelties$.subscribe(() => this.updateAccountingBadge());
+  }
+
+  private updateAccountingBadge(): void {
+    const menu = this.optionsMenu.find(m => m.url === '/' + ROOT_CONTABILIDAD);
+    if (!menu) return;
+    menu.badge = this.accountingNovelties.novelties$.value?.length ? -1 : undefined;
+    this.optionsMenu = [...this.optionsMenu];
   }
 
   private updateInvoiceBadge(): void {
@@ -220,6 +233,7 @@ export default class LayoutComponent implements OnInit {
 
         // Update badges after menu is loaded
         this.updateInvoiceBadge();
+        if (isAccountingRole(userRol)) this.accountingNovelties.refresh();
       },
       error: (err) => {
         // En caso de error, no cargar menú estático

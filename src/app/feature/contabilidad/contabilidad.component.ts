@@ -1,8 +1,11 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
+import { Subscription } from 'rxjs';
 import Swal from 'sweetalert2';
+import { AccNovelty, AccountingNoveltiesService } from '../../shared/services/accounting-novelties.service';
+import { ContabilidadNovedadesComponent } from './contabilidad-novedades.component';
 import { AccAccount, AccCompanyView, AccLine, AccPlan, AccThirdParty, AccVoucher, AccountingService, BalanceRow, InboxDoc } from '../../shared/services/accounting.service';
 
 type Tab = 'resumen' | 'comprobantes' | 'recibidas' | 'reportes' | 'cuentas' | 'terceros' | 'periodos';
@@ -21,11 +24,11 @@ const r2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
 @Component({
   selector: 'app-contabilidad',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
+  imports: [CommonModule, FormsModule, RouterModule, ContabilidadNovedadesComponent],
   templateUrl: './contabilidad.component.html',
   styleUrls: ['./contabilidad.component.css'],
 })
-export class ContabilidadComponent implements OnInit {
+export class ContabilidadComponent implements OnInit, OnDestroy {
   tab: Tab = 'resumen';
   tipos = TIPOS;
   loading = true;
@@ -104,10 +107,49 @@ export class ContabilidadComponent implements OnInit {
   periods: { month: string; status: string; closedBy: string | null; closedAt: string | null }[] = [];
   months: string[] = [];
 
-  constructor(private api: AccountingService) {}
+  // Bandeja de novedades
+  novedades: AccNovelty[] | null = null;
+  novedadesFallo = false;
+  @ViewChild('cuerpo') private cuerpo?: ElementRef<HTMLElement>;
+  private subs = new Subscription();
+
+  constructor(private api: AccountingService, readonly novelties: AccountingNoveltiesService) {}
 
   ngOnInit(): void {
+    this.subs.add(this.novelties.novelties$.subscribe((n) => {
+      this.novedades = n;
+      if (n) this.pendingCount = n.filter((x) => x.type === 'POR_APROBAR').length;
+    }));
+    this.subs.add(this.novelties.failed$.subscribe((f) => (this.novedadesFallo = f)));
     this.loadStatus();
+  }
+
+  ngOnDestroy(): void {
+    this.subs.unsubscribe();
+  }
+
+  /** Botón de la tarjeta: lleva a la pestaña donde se resuelve, con lo suyo abierto. */
+  atender(n: AccNovelty): void {
+    if (n.doc) {
+      this.inboxFilter = n.type === 'POR_APROBAR' ? 'PENDIENTE' : 'PROBLEMAS';
+      this.inboxSel = null;
+      this.setTab('recibidas');
+      this.openInbox(n.doc);
+    } else if (n.voucher) {
+      // Que la lista incluya el borrador aunque sea de otro mes
+      this.filters = { from: `${n.voucher.date.slice(0, 7)}-01`, to: n.voucher.date > hoy() ? n.voucher.date : hoy(), type: '', status: 'BORRADOR', q: '' };
+      this.form = null;
+      this.setTab('comprobantes');
+      this.showFilters = true;
+      this.openVoucher(n.voucher);
+    } else if (n.month) {
+      this.setTab('periodos');
+      this.togglePeriod(n.month);
+      return;
+    } else {
+      this.setTab('resumen');
+    }
+    setTimeout(() => this.cuerpo?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   }
 
   loadStatus(): void {
@@ -125,7 +167,7 @@ export class ContabilidadComponent implements OnInit {
           this.loadAccounts();
           this.loadThirdParties();
           this.loadSummary();
-          this.api.inbox('PENDIENTE').subscribe({ next: (d) => (this.pendingCount = d.length), error: () => {} });
+          this.novelties.refresh();
         }
       },
       error: (e) => {
@@ -212,7 +254,7 @@ export class ContabilidadComponent implements OnInit {
   sync(): void {
     this.busy = true;
     this.api.sync().subscribe({
-      next: (r) => { this.busy = false; this.syncResult = r; this.loadSummary(); this.loadThirdParties(); },
+      next: (r) => { this.busy = false; this.syncResult = r; this.loadSummary(); this.loadThirdParties(); this.novelties.refresh(); },
       error: (e) => this.fail(e, 'No se pudo sincronizar con Authoriza'),
     });
   }
@@ -344,19 +386,20 @@ export class ContabilidadComponent implements OnInit {
         this.form = null;
         Swal.fire({ icon: 'success', title: post ? 'Comprobante contabilizado' : 'Borrador guardado', text: `${TIPOS[v.type]} ${v.number}`, timer: 1800, showConfirmButton: false });
         this.loadVouchers();
+        this.novelties.refresh();
       },
       error: (e) => this.fail(e, 'Revisa el comprobante'),
     });
   }
 
   postVoucher(v: AccVoucher): void {
-    this.api.postVoucher(v.id).subscribe({ next: () => { this.detail = null; this.loadVouchers(); }, error: (e) => this.fail(e, 'No se pudo contabilizar') });
+    this.api.postVoucher(v.id).subscribe({ next: () => { this.detail = null; this.loadVouchers(); this.novelties.refresh(); }, error: (e) => this.fail(e, 'No se pudo contabilizar') });
   }
 
   async deleteDraft(v: AccVoucher): Promise<void> {
     const r = await Swal.fire({ icon: 'warning', title: '¿Eliminar el borrador?', showCancelButton: true, confirmButtonText: 'Eliminar', cancelButtonText: 'Cancelar', confirmButtonColor: '#dc2626' });
     if (!r.isConfirmed) return;
-    this.api.deleteDraft(v.id).subscribe({ next: () => { this.detail = null; this.loadVouchers(); }, error: (e) => this.fail(e) });
+    this.api.deleteDraft(v.id).subscribe({ next: () => { this.detail = null; this.loadVouchers(); this.novelties.refresh(); }, error: (e) => this.fail(e) });
   }
 
   async reverse(v: AccVoucher): Promise<void> {
@@ -367,7 +410,7 @@ export class ContabilidadComponent implements OnInit {
       inputValidator: (x) => (!String(x || '').trim() ? 'Escribe el motivo' : null),
     });
     if (!r.isConfirmed) return;
-    this.api.reverse(v.id, r.value).subscribe({ next: () => { this.detail = null; this.loadVouchers(); }, error: (e) => this.fail(e, 'No se pudo reversar') });
+    this.api.reverse(v.id, r.value).subscribe({ next: () => { this.detail = null; this.loadVouchers(); this.novelties.refresh(); }, error: (e) => this.fail(e, 'No se pudo reversar') });
   }
 
   // ═══ Reportes
@@ -427,6 +470,7 @@ export class ContabilidadComponent implements OnInit {
           timer: 2500, showConfirmButton: false,
         });
         this.loadInbox();
+        this.novelties.refresh();
       },
       error: (e) => this.fail(e, 'No se pudo revisar el buzón'),
     });
@@ -445,6 +489,7 @@ export class ContabilidadComponent implements OnInit {
         Swal.fire({ icon: res.some((r) => r.status === 'PENDIENTE') ? 'success' : 'info', title: 'Facturas cargadas', html: `<ul style="text-align:left">${html}</ul>` });
         this.inboxFilter = 'PENDIENTE';
         this.loadInbox();
+        this.novelties.refresh();
       },
       error: (e) => this.fail(e, 'No se pudieron cargar los archivos'),
     });
@@ -495,6 +540,7 @@ export class ContabilidadComponent implements OnInit {
         Swal.fire({ icon: 'success', title: 'Factura contabilizada', text: `${TIPOS[r.voucher.type]} ${r.voucher.number}`, timer: 1800, showConfirmButton: false });
         this.inboxSel = null;
         this.loadInbox();
+        this.novelties.refresh();
       },
       error: (e) => this.fail(e, 'No se pudo contabilizar'),
     });
@@ -505,13 +551,13 @@ export class ContabilidadComponent implements OnInit {
     if (!d) return;
     const r = await Swal.fire({ icon: 'question', title: '¿Descartar este documento?', text: 'No se contabiliza. Puedes reabrirlo después.', input: 'text', inputPlaceholder: 'Motivo (opcional)', showCancelButton: true, confirmButtonText: 'Descartar', cancelButtonText: 'Cancelar' });
     if (!r.isConfirmed) return;
-    this.api.inboxDiscard(d.id, r.value || '').subscribe({ next: () => { this.inboxSel = null; this.loadInbox(); }, error: (e) => this.fail(e) });
+    this.api.inboxDiscard(d.id, r.value || '').subscribe({ next: () => { this.inboxSel = null; this.loadInbox(); this.novelties.refresh(); }, error: (e) => this.fail(e) });
   }
 
   reopenInbox(): void {
     const d = this.inboxSel;
     if (!d) return;
-    this.api.inboxReopen(d.id).subscribe({ next: () => { this.inboxSel = null; this.setInboxFilter('PENDIENTE'); }, error: (e) => this.fail(e, 'No se pudo reabrir') });
+    this.api.inboxReopen(d.id).subscribe({ next: () => { this.inboxSel = null; this.setInboxFilter('PENDIENTE'); this.novelties.refresh(); }, error: (e) => this.fail(e, 'No se pudo reabrir') });
   }
 
   // ═══ Periodos
@@ -535,6 +581,6 @@ export class ContabilidadComponent implements OnInit {
       showCancelButton: true, confirmButtonText: closed ? 'Reabrir' : 'Cerrar mes', cancelButtonText: 'Cancelar',
     });
     if (!r.isConfirmed) return;
-    (closed ? this.api.reopenPeriod(month) : this.api.closePeriod(month)).subscribe({ next: () => this.loadPeriods(), error: (e) => this.fail(e, 'No se pudo cambiar el mes') });
+    (closed ? this.api.reopenPeriod(month) : this.api.closePeriod(month)).subscribe({ next: () => { this.loadPeriods(); this.novelties.refresh(); }, error: (e) => this.fail(e, 'No se pudo cambiar el mes') });
   }
 }

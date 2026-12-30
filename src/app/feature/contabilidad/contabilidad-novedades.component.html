@@ -1,0 +1,52 @@
+<section class="fp">
+  <div class="fp-bandeja-head">
+    <h4 class="fp-bandeja-titulo">
+      Contabilidad con novedades
+      <span class="fp-contador" *ngIf="!fallo" [class.fp-contador-cero]="!novedades.length">{{ novedades.length }}</span>
+    </h4>
+    <p class="fp-sub fp-sub-claro" *ngIf="novedades.length">Atiende cada novedad desde su tarjeta. Lo más urgente sale primero.</p>
+  </div>
+
+  <p class="fp-vacio" *ngIf="fallo" role="alert">
+    No se pudieron consultar las novedades.
+    <button type="button" class="fp-btn-sec" (click)="reintentar.emit()">Reintentar</button>
+  </p>
+  <p class="fp-vacio" *ngIf="!fallo && !novedades.length">
+    <svg viewBox="0 0 16 16"><use xlink:href="./assets/icons/bootstrap-icons.svg#check2-all"/></svg>
+    No hay novedades en la contabilidad.
+  </p>
+
+  <div class="cn-filtros" role="group" aria-label="Filtrar por novedad" *ngIf="opciones.length > 1">
+    <button type="button" class="cn-filtro" [class.active]="!filtro" [attr.aria-pressed]="!filtro" (click)="filtro && elegir('')">Todas <span>{{ novedades.length }}</span></button>
+    <button type="button" class="cn-filtro" *ngFor="let o of opciones" [class.active]="filtro === o.type" [attr.aria-pressed]="filtro === o.type" (click)="elegir(o.type)">
+      <i class="cn-punto" [class.grave]="o.urgent" aria-hidden="true"></i>{{ o.label }} <span>{{ o.count }}</span>
+    </button>
+  </div>
+
+  <div class="fp-grid" *ngIf="novedades.length">
+    <article class="fp-card" *ngFor="let n of verTodas ? tarjetas : (tarjetas | slice:0:visibles); trackBy: trackById" [ngClass]="n.urgent ? 'fp-vencida' : 'fp-pronto'">
+      <header class="fp-card-head">
+        <strong class="fp-numero">{{ n.title }}</strong>
+        <span class="fp-estado">{{ n.urgent ? 'Urgente' : 'Por hacer' }}</span>
+      </header>
+      <p class="fp-cliente" [title]="n.who">{{ n.who }}</p>
+      <p class="fp-valor" *ngIf="n.amount">{{ dinero(n.amount) }}</p>
+      <ul class="cn-lista">
+        <li [class.grave]="n.urgent">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><use [attr.xlink:href]="'./assets/icons/bootstrap-icons.svg#' + (n.urgent ? 'exclamation-triangle-fill' : 'clock-fill')"/></svg>
+          {{ n.detail }}
+        </li>
+      </ul>
+      <div class="cn-acciones">
+        <button type="button" class="fp-btn" (click)="atender.emit(n)">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><use [attr.xlink:href]="'./assets/icons/bootstrap-icons.svg#' + tipos[n.type].icono"/></svg>
+          {{ tipos[n.type].boton }}
+        </button>
+      </div>
+    </article>
+  </div>
+
+  <button type="button" class="cn-mas" *ngIf="tarjetas.length > visibles" (click)="verTodas = !verTodas">
+    {{ verTodas ? 'Ver menos' : 'Ver todas (' + tarjetas.length + ')' }}
+  </button>
+</section>
