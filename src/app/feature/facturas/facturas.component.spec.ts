@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import Swal from 'sweetalert2';
 
 import { FacturasComponent, descripcionFactura } from './facturas.component';
@@ -44,6 +44,16 @@ describe('FacturasComponent', () => {
     crear('adminInvoices');
     http.expectOne(r => r.url.endsWith('/pagos/configuracion')).flush('x', { status: 500, statusText: 'Error' });
     expect(component.pasarelaActiva).toBeFalse();
+  });
+
+  it('desde la bandeja de Contratos llega filtrada por ese contrato', () => {
+    TestBed.inject(ActivatedRoute).snapshot = { queryParamMap: convertToParamMap({ contrato: 'DC00002' }) } as any;
+    crear('adminFactonet');
+    http.expectOne(r => r.url.endsWith('/invoices')).flush([
+      { id: 1, numero: 'DF1', cliente: 'A', total: 1, contratoCode: 'DC00001' }, { id: 2, numero: 'DF2', cliente: 'B', total: 1, contratoCode: 'DC00002' },
+    ]);
+    expect(component.showFilters).toBeTrue();
+    expect(component.filteredFacturas.map(f => f.numero)).toEqual(['DF2']);
   });
 
   it('el administrador no consulta la pasarela', () => {
@@ -90,19 +100,19 @@ describe('FacturasComponent', () => {
     });
 
     it('filtra por estado, número, cliente y rango de fechas', () => {
-      component.filters = { status: 'Paid', number: '', client: '', dateFrom: '', dateTo: '' };
+      component.filters = { status: 'Paid', number: '', contract: '', client: '', dateFrom: '', dateTo: '' };
       component.applyFilters();
       expect(component.filteredFacturas.map(f => f.id)).toEqual([2]);
 
-      component.filters = { status: '', number: '0101', client: '', dateFrom: '', dateTo: '' };
+      component.filters = { status: '', number: '0101', contract: '', client: '', dateFrom: '', dateTo: '' };
       component.applyFilters();
       expect(component.filteredFacturas.map(f => f.id)).toEqual([1]);
 
-      component.filters = { status: '', number: '', client: 'tornillo', dateFrom: '', dateTo: '' };
+      component.filters = { status: '', number: '', contract: '', client: 'tornillo', dateFrom: '', dateTo: '' };
       component.applyFilters();
       expect(component.filteredFacturas.map(f => f.id)).toEqual([2]);
 
-      component.filters = { status: '', number: '', client: '', dateFrom: '2026-10-01', dateTo: '2026-10-31' };
+      component.filters = { status: '', number: '', contract: '', client: '', dateFrom: '2026-10-01', dateTo: '2026-10-31' };
       component.applyFilters();
       expect(component.filteredFacturas.map(f => f.id)).toEqual([2]);
 

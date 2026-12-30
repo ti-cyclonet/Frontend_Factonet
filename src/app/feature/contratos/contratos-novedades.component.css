@@ -1,0 +1,25 @@
+/* Lo propio de Contratos; las tarjetas vienen de facturas-pendientes.component.css */
+.cn-filtros { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem; }
+.cn-filtro {
+  display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.3rem 0.8rem;
+  border: 1.5px solid #fff; border-radius: 999px; background: #fff; color: var(--ink); font-size: 0.85rem; font-weight: 600; cursor: pointer;
+}
+.cn-filtro span { color: var(--muted); font-size: 0.78rem; }
+.cn-filtro:hover { background: #eef5fe; }
+.cn-filtro.active { background: #0b3f80; color: #fff; }
+.cn-filtro.active span { color: rgba(255, 255, 255, 0.85); }
+.cn-filtro:focus-visible, .cn-mas:focus-visible { outline: 3px solid rgba(255, 255, 255, 0.7); outline-offset: 2px; }
+.cn-punto { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: #d97706; }
+.cn-punto.grave { background: #dc2626; }
+
+.cn-paquete { color: var(--muted); font-size: 0.8rem; }
+.cn-lista { list-style: none; margin: 0.3rem 0 0; padding: 0; display: grid; gap: 0.3rem; font-size: 0.86rem; font-weight: 600; color: #92400e; }
+.cn-lista li { display: flex; align-items: flex-start; gap: 0.4rem; }
+.cn-lista li.grave { color: #be123c; }
+.cn-lista svg { margin-top: 0.2rem; font-size: 0.85em; }
+
+.fp-card .cn-acciones { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: auto; padding-top: 0.6rem; }
+.fp-card .cn-acciones button { flex: 1 1 auto; width: auto; margin-top: 0; justify-content: center; min-height: 40px; white-space: nowrap; }
+.cn-acciones button:disabled { opacity: 0.55; cursor: progress; }
+.cn-mas { margin-top: 0.75rem; border: 1.5px solid #fff; border-radius: 10px; background: transparent; color: #fff; font-weight: 700; font-size: 0.88rem; padding: 0.45rem 1rem; cursor: pointer; }
+.cn-mas:hover { background: rgba(255, 255, 255, 0.15); }

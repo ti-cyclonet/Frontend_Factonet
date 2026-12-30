@@ -111,7 +111,7 @@ export default class LayoutComponent implements OnInit {
       next: (contracts) => {
         const actionableStatuses = ['PENDING', 'PENDING_SIGNATURE', 'PENDING_ADMIN_SIGNATURE', 'DRAFT'];
         const hasNovelties = (contracts || []).some(c => 
-          actionableStatuses.includes(c.status)
+          c.novelties ? c.novelties.length > 0 : actionableStatuses.includes(c.status)
         );
 
         const contractMenu = this.optionsMenu.find(m => 
