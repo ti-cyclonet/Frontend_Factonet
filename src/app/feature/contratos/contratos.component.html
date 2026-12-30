@@ -20,11 +20,7 @@
             <label class="form-label">Estado</label>
             <select class="form-select" [value]="filters.status" (change)="filters.status = $any($event.target).value; applyFilters()">
               <option value="">Todos</option>
-              <option value="PENDING">Pendiente</option>
-              <option value="ACTIVE">Activo</option>
-              <option value="SUSPENDED">Suspendido</option>
-              <option value="CANCELLED">Cancelado</option>
-              <option value="EXPIRED">Vencido</option>
+              <option *ngFor="let s of statusOptions()" [value]="s" [selected]="filters.status === s">{{ s | es }}</option>
             </select>
           </div>
           <div class="col-12 col-md-6 col-lg-2">
@@ -51,6 +47,20 @@
             </select>
           </div>
           <div class="col-12 col-md-6 col-lg-2">
+            <label class="form-label" for="filtroApp">Aplicación</label>
+            <select id="filtroApp" class="form-select" [value]="filters.app" (change)="filters.app = $any($event.target).value; applyFilters()">
+              <option value="">Todas</option>
+              <option *ngFor="let a of appOptions()" [value]="a.key" [selected]="filters.app === a.key">{{ a.label }}</option>
+            </select>
+          </div>
+          <div class="col-12 col-md-6 col-lg-2">
+            <label class="form-label" for="filtroModalidad">Modalidad</label>
+            <select id="filtroModalidad" class="form-select" [value]="filters.mode" (change)="filters.mode = $any($event.target).value; applyFilters()">
+              <option value="">Todas</option>
+              <option *ngFor="let m of modeOptions()" [value]="m" [selected]="filters.mode === m">{{ m === 'PLAN' ? 'Por cuotas' : (m | es) }}</option>
+            </select>
+          </div>
+          <div class="col-12 col-md-6 col-lg-2">
             <label class="form-label d-block">&nbsp;</label>
             <button class="btn btn-secondary w-100" (click)="clearFilters()">Limpiar</button>
           </div>
@@ -60,6 +70,18 @@
     
     <!-- Tabla de contratos -->
     <div class="inner-container">
+      <!-- Filtro por novedad -->
+      <div class="novedad-filtros" role="group" aria-label="Filtrar por novedad" *ngIf="novedadTotal() > 0">
+        <button type="button" class="novedad-filtro" [class.active]="!novedad" [attr.aria-pressed]="!novedad" (click)="novedad && setNovedad('')">
+          Todos <span>{{ contratos().length }}</span>
+        </button>
+        <button type="button" class="novedad-filtro" [class.active]="novedad === 'ANY'" [attr.aria-pressed]="novedad === 'ANY'" (click)="setNovedad('ANY')">
+          Con novedades <span>{{ novedadTotal() }}</span>
+        </button>
+        <button type="button" class="novedad-filtro" *ngFor="let o of novedadOptions()" [class.active]="novedad === o.type" [attr.aria-pressed]="novedad === o.type" (click)="setNovedad(o.type)">
+          <i class="punto" [class.grave]="o.grave" aria-hidden="true"></i>{{ o.label }} <span>{{ o.count }}</span>
+        </button>
+      </div>
       <div class="table-responsive">
         <table class="table table-striped">
           <thead>
@@ -78,11 +100,23 @@
             </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let contrato of filteredContratos(); trackBy: trackById" 
+            <ng-container *ngFor="let contrato of filteredContratos(); trackBy: trackById; let i = index">
+            <tr class="fila-grupo" *ngIf="grupo(i) as g">
+              <td colspan="11">{{ g }} <span>{{ cuantos(g) }}</span></td>
+            </tr>
+            <tr [class.con-novedad]="contrato.novelties?.length" [class.grave]="nivelNovedad(contrato) === 0"
                 [class.selected]="selectedContrato() === contrato"
                 (click)="setSelectedContrato(contrato)">
               <td class="d-none d-md-table-cell"><strong>{{ contrato.code || contrato.id }}</strong></td>
-              <td>{{ contrato.user.strUserName || 'N/A' }}</td>
+              <td>
+                {{ contrato.user.strUserName || 'N/A' }}
+                <div class="novedades" *ngIf="contrato.novelties?.length">
+                  <span class="novedad" *ngFor="let n of contrato.novelties" [class.grave]="n.severity === 'high'">
+                    <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><use [attr.xlink:href]="'./assets/icons/bootstrap-icons.svg#' + (n.severity === 'high' ? 'exclamation-triangle-fill' : 'clock-fill')" /></svg>
+                    {{ textoNovedad(n) }}
+                  </span>
+                </div>
+              </td>
               <td class="d-none d-md-table-cell">{{ contrato.package.name || 'N/A' }}</td>
               <td class="d-none d-lg-table-cell">
                 <span class="badge" [ngClass]="contrato.package.isBillable !== false ? 'bg-success' : 'bg-secondary'">
@@ -92,12 +126,12 @@
               <td class="d-none d-md-table-cell">$ {{ ((+contrato.value || 0) | number:'1.0-0' || '0') | replace:',':'.' }},oo</td>
               <td class="d-none d-xl-table-cell">{{ paymentLabel(contrato) || 'N/A' }}</td>
               <td class="d-none d-xl-table-cell">{{ contrato.paymentPlan ? '—' : contrato.payday }}</td>
-              <td class="d-none d-xl-table-cell">{{ contrato.startDate }}</td>
-              <td class="d-none d-xl-table-cell">{{ contrato.endDate }}</td>
+              <td class="d-none d-xl-table-cell text-nowrap">{{ contrato.startDate }}</td>
+              <td class="d-none d-xl-table-cell text-nowrap">{{ contrato.endDate }}</td>
               <td class="d-none d-md-table-cell">
                 <span class="badge" [ngClass]="{
                   'bg-success': contrato.status === 'ACTIVE',
-                  'bg-danger': contrato.status === 'EXPIRED',
+                  'bg-danger': contrato.status === 'EXPIRED' || contrato.status === 'SUSPENDED',
                   'bg-warning': contrato.status === 'PENDING'
                 }">{{ contrato.status | es }}</span>
               </td>
@@ -117,6 +151,7 @@
                 </div>
               </td>
             </tr>
+            </ng-container>
             <tr *ngIf="filteredContratos().length === 0">
               <td colspan="2" class="text-center d-md-none">No hay contratos disponibles</td>
               <td colspan="9" class="text-center d-none d-md-table-cell">No hay contratos disponibles</td>
@@ -146,6 +181,9 @@
 
           <!-- Contenido del contrato -->
           <div class="contract-body">
+            <div class="novedades mb-3" *ngIf="modalContrato.novelties?.length">
+              <span class="novedad" *ngFor="let n of modalContrato.novelties" [class.grave]="n.severity === 'high'">{{ textoNovedad(n) }}</span>
+            </div>
             <!-- Usuario -->
             <div class="info-section">
               <label class="info-label">Usuario</label>

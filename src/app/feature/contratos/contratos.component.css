@@ -395,3 +395,45 @@
   border-color: #bbf7d0;
   background: #f0fdf4;
 }
+
+/* Novedades: filtros, grupos y resaltado de la fila */
+.novedad-filtros { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.9rem; }
+.novedad-filtro {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.8rem;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 50px;
+  background: white;
+  color: #2c3e50;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+.novedad-filtro span { color: #5b6673; font-size: 0.75rem; }
+.novedad-filtro:hover { border-color: #1565c0; }
+.novedad-filtro.active { background: #1565c0; border-color: #1565c0; color: white; }
+.novedad-filtro.active span { color: rgba(255, 255, 255, 0.9); }
+.punto { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: #d97706; }
+.punto.grave { background: #dc2626; }
+
+/* Bootstrap pinta las franjas con esta variable */
+.table tr.fila-grupo > td { --bs-table-bg-type: #eef2f7; color: #475569; font-size: 0.8rem; font-weight: 600; }
+.fila-grupo span { font-weight: 400; margin-left: 0.2rem; }
+.table tr.con-novedad > td { --bs-table-bg-type: #fffaf0; }
+.table tr.con-novedad.grave > td { --bs-table-bg-type: #fff1f1; }
+
+.novedades { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.25rem 0; }
+.novedad {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.12rem 0.5rem;
+  border-radius: 12px;
+  background: #fff4dc;
+  color: #92400e;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.novedad.grave { background: #fde8e8; color: #b91c1c; }
+.novedad svg { width: 0.75rem; height: 0.75rem; flex-shrink: 0; }
