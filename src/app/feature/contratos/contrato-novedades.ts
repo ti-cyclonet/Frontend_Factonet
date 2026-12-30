@@ -54,3 +54,32 @@ export function nivelNovedad(c: Contract): number {
 export function novedadesPrimero(contratos: Contract[]): Contract[] {
   return [...contratos].sort((a, b) => nivelNovedad(a) - nivelNovedad(b));
 }
+
+export type TipoAccion = 'facturas' | 'emitir' | 'firmar' | 'ver';
+export interface AccionContrato {
+  tipo: TipoAccion;
+  texto: string;
+  icono: string;
+}
+
+/**
+ * Botones de la tarjeta, sin repetir: primero el que resuelve la novedad más
+ * grave y al final «Ver contrato» (allí se cambia el estado o se consulta).
+ */
+export function accionesDe(c: Contract, puedeFirmar: boolean): AccionContrato[] {
+  const tipos = new Set((c.novelties || []).map((n) => n.type));
+  const out: AccionContrato[] = [];
+  if (tipos.has('PAYMENT_REVIEW')) out.push({ tipo: 'facturas', texto: 'Revisar pago', icono: 'file-earmark-check' });
+  else if (tipos.has('OVERDUE') || tipos.has('SUSPENDED')) out.push({ tipo: 'facturas', texto: 'Ver facturas', icono: 'receipt' });
+  if (tipos.has('ISSUE_PENDING')) out.push({ tipo: 'emitir', texto: 'Emitir contrato', icono: 'send' });
+  if (tipos.has('CYCLONET_SIGNATURE') && puedeFirmar) out.push({ tipo: 'firmar', texto: 'Firmar', icono: 'pen' });
+  out.push({ tipo: 'ver', texto: 'Ver contrato', icono: 'eye' });
+  return out;
+}
+
+/** Nombre del cliente: la empresa, la persona o, si no hay datos, su usuario. */
+export function clienteDe(c: Contract): string {
+  const b = c.user?.basicData;
+  const persona = [b?.naturalPersonData?.firstName, b?.naturalPersonData?.firstSurname].filter(Boolean).join(' ');
+  return b?.legalEntityData?.businessName || persona || c.user?.strUserName || 'Sin nombre';
+}

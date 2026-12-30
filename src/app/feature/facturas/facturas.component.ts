@@ -103,6 +103,7 @@ export class FacturasComponent implements OnInit, OnDestroy {
   filters = {
     status: '',
     number: '',
+    contract: '',
     client: '',
     dateFrom: '',
     dateTo: ''
@@ -150,6 +151,12 @@ export class FacturasComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.userRol = sessionStorage.getItem('user_rol');
+    // Desde la bandeja de Contratos: /invoices?contrato=DC00001
+    const contrato = this.route.snapshot.queryParamMap.get('contrato');
+    if (contrato) {
+      this.filters.contract = contrato;
+      this.showFilters = true;
+    }
     this.loadFacturas();
     if (isClientRole(this.userRol)) {
       this.cargarConfiguracionPagos();
@@ -180,9 +187,8 @@ export class FacturasComponent implements OnInit, OnDestroy {
           const dateB = new Date(b.fechaEmision);
           return dateB.getTime() - dateA.getTime();
         });
-        this.filteredFacturas = [...this.facturas];
         this.detectDynamicColumns();
-        this.updatePagination();
+        this.applyFilters();
         this.loading = false;
 
         // Check for rejected invoices and notify the client
@@ -325,6 +331,11 @@ export class FacturasComponent implements OnInit, OnDestroy {
         return false;
       }
 
+      // Filtro por contrato
+      if (this.filters.contract && !(factura.contratoCode || '').toLowerCase().includes(this.filters.contract.toLowerCase())) {
+        return false;
+      }
+
       // Filtro por cliente
       if (this.filters.client && !factura.cliente.toLowerCase().includes(this.filters.client.toLowerCase())) {
         return false;
@@ -381,6 +392,7 @@ export class FacturasComponent implements OnInit, OnDestroy {
     this.filters = {
       status: '',
       number: '',
+      contract: '',
       client: '',
       dateFrom: '',
       dateTo: ''
