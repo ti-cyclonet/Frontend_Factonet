@@ -1,4 +1,4 @@
-import { ROOT_CONFIGURATION, ROOT_CONTABILIDAD, ROOT_MIS_COMISIONES, ROOT_PARAMETROS, ROOT_PARAMETROS_FACTURAS } from '../../../config/config';
+import { ROOT_COBRANZA, ROOT_CONFIGURATION, ROOT_CONTABILIDAD, ROOT_MIS_COMISIONES, ROOT_PARAMETROS, ROOT_PARAMETROS_FACTURAS } from '../../../config/config';
 import { Component, HostListener, OnInit } from '@angular/core';
 import { OptionMenu } from '../../model/option_menu';
 import { CommonModule } from '@angular/common';
@@ -12,7 +12,8 @@ import { ApplicationsService } from '../../services/applications/applications.se
 import { ParametrosGlobalesService } from '../../services/parametros-globales/parametros-globales.service';
 import { FactonetService } from '../../services/factonet/factonet.service';
 import { AccountingNoveltiesService } from '../../services/accounting-novelties.service';
-import { isAccountingRole } from '../../utils/roles';
+import { CollectionsService } from '../../services/collections.service';
+import { isAccountingRole, isCollectionsRole } from '../../utils/roles';
 import { InvoiceRefreshService } from '../../services/invoice-refresh.service';
 import { LoadingService } from '../../services/loading.service';
 import { NAME_APP_SHORT } from '../../../config/config';
@@ -44,6 +45,7 @@ export default class LayoutComponent implements OnInit {
     private factonetService: FactonetService,
     private invoiceRefreshService: InvoiceRefreshService,
     private accountingNovelties: AccountingNoveltiesService,
+    private collections: CollectionsService,
     private loadingService: LoadingService,
     private router: Router,
     readonly calculator: CalculatorPanelService
@@ -65,14 +67,15 @@ export default class LayoutComponent implements OnInit {
       this.updateInvoiceBadge();
     });
 
-    // Punto de Contabilidad: se apaga solo al resolver la última novedad
-    this.accountingNovelties.novelties$.subscribe(() => this.updateAccountingBadge());
+    // Puntos de Contabilidad y Cobranza: se apagan solos al resolver la última novedad
+    this.accountingNovelties.novelties$.subscribe((n) => this.setDot(ROOT_CONTABILIDAD, n));
+    this.collections.novelties$.subscribe((n) => this.setDot(ROOT_COBRANZA, n));
   }
 
-  private updateAccountingBadge(): void {
-    const menu = this.optionsMenu.find(m => m.url === '/' + ROOT_CONTABILIDAD);
+  private setDot(root: string, novelties: unknown[] | null): void {
+    const menu = this.optionsMenu.find(m => m.url === '/' + root);
     if (!menu) return;
-    menu.badge = this.accountingNovelties.novelties$.value?.length ? -1 : undefined;
+    menu.badge = novelties?.length ? -1 : undefined;
     this.optionsMenu = [...this.optionsMenu];
   }
 
@@ -208,6 +211,14 @@ export default class LayoutComponent implements OnInit {
           });
         }
 
+        // Cobranza de la empresa a sus clientes (no viene del menú de Authoriza)
+        if (isCollectionsRole(userRol) && !this.optionsMenu.some(m => m.url === '/' + ROOT_COBRANZA)) {
+          this.optionsMenu.push({
+            id: 'collections', name: 'collectionsFactonet', description: 'Cobranza', url: '/' + ROOT_COBRANZA,
+            icon: 'cash-coin', type: 'main_menu', idMPather: null, order: '89', idApplication: this.application?.id ?? '',
+          });
+        }
+
         // Periodos y Parámetros de facturas ahora son pestañas de Configuración:
         // se quitan del menú principal (vienen del menú de Authoriza).
         if (userRol === 'adminFactonet') {
@@ -234,6 +245,7 @@ export default class LayoutComponent implements OnInit {
         // Update badges after menu is loaded
         this.updateInvoiceBadge();
         if (isAccountingRole(userRol)) this.accountingNovelties.refresh();
+        if (isCollectionsRole(userRol)) this.collections.refresh();
       },
       error: (err) => {
         // En caso de error, no cargar menú estático

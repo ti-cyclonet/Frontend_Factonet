@@ -1,0 +1,248 @@
+<div class="floating-container">
+<app-cobranza-novedades *ngIf="ready && (novedades || novedadesFallo)" [novedades]="novedades || []" [fallo]="novedadesFallo" [canEdit]="canEdit"
+  (atender)="atender($event)" (reintentar)="retry()"></app-cobranza-novedades>
+
+<div class="outer-container" #cuerpo>
+  <header class="inner-container acc-head">
+    <div>
+      <h3 class="card-title">Cobranza</h3>
+      <p *ngIf="status?.company as c">{{ c.name }}<span *ngIf="c.nit"> · NIT {{ c.nit }}</span></p>
+    </div>
+    <div class="acc-head-actions" *ngIf="ready && canEdit && tab !== 'configuracion'">
+      <button type="button" class="btn-icon-circle" (click)="tab === 'clientes' ? newCustomer() : newReceivable()"
+              [title]="tab === 'clientes' ? 'Nuevo cliente' : 'Nuevo cobro'" [attr.aria-label]="tab === 'clientes' ? 'Nuevo cliente' : 'Nuevo cobro'">
+        <svg width="18" height="18" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true"><use xlink:href="./assets/icons/bootstrap-icons.svg#plus-lg" /></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="inner-container acc">
+  <p class="acc-muted" *ngIf="loading">Cargando…</p>
+  <div class="acc-off" *ngIf="!loading && (error || !status?.enabled)">
+    <strong>La cobranza no está disponible.</strong><span>{{ error || status?.message }}</span>
+  </div>
+  <div class="acc-off" *ngIf="status?.enabled && !status?.plan?.active">
+    <strong>Tu plan de FactoNet todavía no está activo.</strong>
+    <span>Firma tu contrato en <a routerLink="/contracts">Contratos</a> para habilitar la cobranza.</span>
+  </div>
+  <div class="acc-off" *ngIf="status?.enabled && status?.plan?.active && status?.needsSetup">
+    <strong>Falta configurar tu empresa.</strong>
+    <span>Escribe la razón social y el NIT en <a routerLink="/contabilidad">Contabilidad</a>; con eso se habilita también la cobranza.</span>
+  </div>
+
+  <ng-container *ngIf="ready">
+    <nav class="acc-tabs" role="tablist">
+      <button type="button" *ngFor="let t of [['cobros','Cobros'],['clientes','Clientes'],['configuracion','Configuración']]"
+        role="tab" [class.on]="tab === t[0]" [attr.aria-selected]="tab === t[0]" (click)="setTab($any(t[0]))">{{ t[1] }}</button>
+    </nav>
+
+    <!-- ═══ Cobros ═══ -->
+    <section *ngIf="tab === 'cobros'" class="acc-panel">
+      <div class="acc-kpis" *ngIf="summary as s">
+        <div class="acc-kpi"><small>Por cobrar ({{ s.openCount }})</small><b>{{ money(s.total) }}</b></div>
+        <div class="acc-kpi" [class.neg]="s.overdue > 0"><small>Vencido ({{ s.overdueCount }})</small><b>{{ money(s.overdue) }}</b></div>
+        <div class="acc-kpi"><small>Recibido este mes</small><b>{{ money(s.collectedThisMonth) }}</b></div>
+      </div>
+      <p class="col-aging" *ngIf="summary && summary.overdue > 0">
+        <span>1 a 30 días <b>{{ money(summary.aging.d30) }}</b></span>
+        <span>31 a 60 <b>{{ money(summary.aging.d60) }}</b></span>
+        <span>61 a 90 <b>{{ money(summary.aging.d90) }}</b></span>
+        <span>Más de 90 <b>{{ money(summary.aging.more) }}</b></span>
+        <span *ngIf="summary.interest > 0">Mora por cobrar <b>{{ money(summary.interest) }}</b></span>
+      </p>
+
+      <form class="acc-form" *ngIf="form as f" (ngSubmit)="saveReceivable()">
+        <strong>Nuevo cobro</strong>
+        <div class="acc-row">
+          <label class="grow">Cliente
+            <select name="customer" [(ngModel)]="f.customerId" (ngModelChange)="suggestDue()" required>
+              <option value="" disabled>Elige el cliente</option>
+              <option *ngFor="let c of activeCustomers; trackBy: trackId" [value]="c.id">{{ c.name }} · {{ c.idNumber }}</option>
+            </select>
+          </label>
+          <label>Valor <input type="number" name="amount" min="1" step="0.01" [(ngModel)]="f.amount" required></label>
+        </div>
+        <div class="acc-row">
+          <label class="grow">Concepto <input name="concept" [(ngModel)]="f.concept" maxlength="300" placeholder="Ej.: Mensualidad de enero" required></label>
+          <label>N.º de tu documento (opcional) <input name="reference" [(ngModel)]="f.reference" maxlength="60" placeholder="FV-102"></label>
+        </div>
+        <div class="acc-row">
+          <label>Fecha <input type="date" name="issue" [(ngModel)]="f.issueDate" (ngModelChange)="suggestDue()" [max]="today" required></label>
+          <label>Vence <input type="date" name="due" [(ngModel)]="f.dueDate" [min]="f.issueDate" required></label>
+        </div>
+        <div class="acc-row">
+          <button type="button" class="btn btn-outline-secondary btn-sm" (click)="form = null">Cancelar</button>
+          <button type="submit" class="btn btn-primary btn-sm" [disabled]="busy || !f.customerId || !f.concept.trim() || !((f.amount || 0) > 0) || !f.dueDate">Guardar cobro</button>
+        </div>
+      </form>
+
+      <!-- Detalle del cobro -->
+      <div class="acc-form" *ngIf="detail as d">
+        <div class="acc-row">
+          <strong class="grow">Cobro {{ d.number }} · {{ d.customerName }}</strong>
+          <span class="acc-st" [ngClass]="late(d) ? 'st-VENCIDO' : 'st-' + d.status">{{ late(d) ? 'Vencido' : d.status }}</span>
+          <button type="button" class="acc-x" (click)="detail = null; payForm = null" aria-label="Cerrar el detalle">×</button>
+        </div>
+        <div class="acc-facts">
+          <span><small>Concepto</small>{{ d.concept }}</span>
+          <span *ngIf="d.reference"><small>Documento</small>{{ d.reference }}</span>
+          <span><small>Fecha</small>{{ d.issueDate }}</span>
+          <span><small>Vence</small>{{ d.dueDate }}</span>
+          <span><small>Valor</small>{{ money(d.amount) }}</span>
+          <span *ngIf="d.paidAmount"><small>Abonado</small>{{ money(d.paidAmount) }}</span>
+          <span *ngIf="d.interest"><small>Mora a hoy</small>{{ money(d.interest) }}</span>
+          <span *ngIf="d.daysToDue !== null"><small>Debe hoy</small><b>{{ money(d.totalDue) }}</b></span>
+          <span *ngIf="d.voidReason"><small>Motivo de la anulación</small>{{ d.voidReason }}</span>
+        </div>
+
+        <form *ngIf="payForm as p" class="acc-panel" (ngSubmit)="savePayment()">
+          <div class="acc-row">
+            <label>Valor recibido <input type="number" name="pamount" min="1" step="0.01" [(ngModel)]="p.amount" required></label>
+            <label>Medio
+              <select name="method" [(ngModel)]="p.method"><option *ngFor="let m of keys(metodos)" [value]="m">{{ metodos[m] }}</option></select>
+            </label>
+            <label>Fecha del pago <input type="date" name="pdate" [(ngModel)]="p.paymentDate" [min]="d.issueDate" [max]="today" required></label>
+            <label class="grow">Referencia (opcional) <input name="pref" [(ngModel)]="p.reference" maxlength="100"></label>
+          </div>
+          <small class="acc-muted" *ngIf="d.interest">El pago cubre primero la mora y el resto va al capital. Si fue en otra fecha, la mora se calcula a ese día.</small>
+          <div class="acc-row">
+            <button type="button" class="btn btn-outline-secondary btn-sm" (click)="payForm = null">Cancelar</button>
+            <button type="submit" class="btn btn-primary btn-sm" [disabled]="busy || !((p.amount || 0) > 0) || !p.paymentDate">Guardar pago</button>
+          </div>
+        </form>
+        <div class="acc-row" *ngIf="canEdit && !payForm && d.daysToDue !== null">
+          <button type="button" class="btn btn-primary btn-sm" (click)="startPay()">Registrar pago</button>
+          <button type="button" class="btn btn-outline-danger btn-sm" *ngIf="!lastPayment" [disabled]="busy" (click)="voidReceivable()">Anular cobro</button>
+        </div>
+
+        <div class="acc-table-wrap" *ngIf="d.payments.length">
+          <table class="acc-table acc-cards">
+            <thead><tr><th>Pago</th><th>Medio</th><th class="num">Valor</th><th class="num">A mora</th><th class="num">A capital</th><th></th></tr></thead>
+            <tbody>
+              <tr *ngFor="let p of d.payments; trackBy: trackId" [class.anulado-pago]="p.voidedAt">
+                <td class="c-title">{{ p.paymentDate }}</td>
+                <td data-label="Medio">{{ metodos[p.method] || p.method }}<small *ngIf="p.reference">{{ p.reference }}</small></td>
+                <td data-label="Valor" class="num">{{ money(p.amount) }}</td>
+                <td data-label="A mora" class="num">{{ money(p.interestPortion) }}</td>
+                <td data-label="A capital" class="num">{{ money(p.capitalPortion) }}</td>
+                <td class="c-wide c-note">
+                  <small *ngIf="p.voidedAt">Anulado: {{ p.voidReason }}</small>
+                  <button type="button" class="btn btn-outline-danger btn-sm" *ngIf="canEdit && p === lastPayment" [disabled]="busy" (click)="voidPayment(p)">Anular pago</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="acc-chips" role="group" aria-label="Estado de los cobros">
+        <button type="button" *ngFor="let e of keys(estados)" [class.on]="filters.status === e" [attr.aria-pressed]="filters.status === e" (click)="setStatus(e)">{{ estados[e] }}</button>
+      </div>
+      <form class="acc-row" (ngSubmit)="loadRows()">
+        <label class="grow">Buscar <input name="q" [(ngModel)]="filters.q" placeholder="Cliente, concepto o número"></label>
+        <label>Cliente
+          <select name="fcustomer" [(ngModel)]="filters.customerId" (ngModelChange)="loadRows()">
+            <option value="">Todos</option><option *ngFor="let c of customers; trackBy: trackId" [value]="c.id">{{ c.name }}</option>
+          </select>
+        </label>
+        <button type="submit" class="btn btn-primary">Buscar</button>
+      </form>
+
+      <div class="acc-table-wrap">
+        <table class="acc-table acc-list acc-cards">
+          <thead><tr><th>N.º</th><th>Cliente</th><th>Vence</th><th class="num">Valor</th><th class="num">Debe hoy</th><th>Estado</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let r of rows; trackBy: trackId" [class.sel]="detail?.id === r.id" tabindex="0" (click)="open(r)" (keydown.enter)="open(r)">
+              <td data-label="N.º">{{ r.number }}</td>
+              <td class="c-title">{{ r.customerName }}<small>{{ r.concept }}</small></td>
+              <td data-label="Vence">{{ r.dueDate }}<small [class.late]="late(r)">{{ vence(r) }}</small></td>
+              <td data-label="Valor" class="num">{{ money(r.amount) }}</td>
+              <td data-label="Debe hoy" class="num">{{ money(r.daysToDue === null ? 0 : r.totalDue) }}<small *ngIf="r.interest">Mora {{ money(r.interest) }}</small></td>
+              <td data-label="Estado"><span class="acc-st" [ngClass]="late(r) ? 'st-VENCIDO' : 'st-' + r.status">{{ late(r) ? 'Vencido' : r.status }}</span></td>
+            </tr>
+            <tr *ngIf="!rows.length"><td colspan="6">{{ rowsLoading ? 'Cargando…' : 'No hay cobros con estos filtros.' }}
+              <button type="button" class="btn btn-link btn-sm p-0" *ngIf="!rowsLoading && canEdit && !form" (click)="newReceivable()">Registrar un cobro</button></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="acc-muted" *ngIf="rows.length >= 500">Se muestran 500 cobros. Usa la búsqueda para ver los demás.</p>
+    </section>
+
+    <!-- ═══ Clientes ═══ -->
+    <section *ngIf="tab === 'clientes'" class="acc-panel">
+      <form class="acc-form" *ngIf="customerForm as f" (ngSubmit)="saveCustomer()">
+        <strong>{{ f.id ? 'Editar cliente' : 'Nuevo cliente' }}</strong>
+        <div class="acc-row">
+          <label class="grow">Nombre o razón social <input name="name" [(ngModel)]="f.name" maxlength="200" required></label>
+          <label>Documento
+            <select name="idType" [(ngModel)]="f.idType"><option *ngFor="let k of keys(documentos)" [value]="k">{{ documentos[k] }}</option></select>
+          </label>
+          <label>Número <input name="idNumber" [(ngModel)]="f.idNumber" maxlength="30" required></label>
+        </div>
+        <div class="acc-row">
+          <label class="grow">Correo (opcional) <input type="email" name="email" [(ngModel)]="f.email" maxlength="255"></label>
+          <label>Celular (opcional) <input type="tel" name="phone" [(ngModel)]="f.phone" maxlength="30"></label>
+          <label>Plazo en días (opcional) <input type="number" name="term" min="0" max="365" step="1" [(ngModel)]="f.termDays" [placeholder]="settings.termDays"></label>
+        </div>
+        <div class="acc-row">
+          <button type="button" class="btn btn-outline-secondary btn-sm" (click)="customerForm = null">Cancelar</button>
+          <button type="submit" class="btn btn-primary btn-sm" [disabled]="busy || !f.name?.trim() || !f.idNumber?.trim()">Guardar cliente</button>
+        </div>
+      </form>
+
+      <div class="acc-row"><label class="grow">Buscar <input [(ngModel)]="customerQ" placeholder="Nombre, documento o correo"></label></div>
+      <div class="acc-table-wrap">
+        <table class="acc-table acc-cards">
+          <thead><tr><th>Cliente</th><th>Contacto</th><th class="num">Debe</th><th class="num">Vencido</th><th></th></tr></thead>
+          <tbody>
+            <tr *ngFor="let c of shownCustomers; trackBy: trackId" [class.archivado]="!c.active">
+              <td class="c-title">{{ c.name }}<small>{{ documentos[c.idType] || 'Documento' }} {{ c.idNumber }}{{ c.active ? '' : ' · Archivado' }}</small></td>
+              <td data-label="Contacto" class="c-wide">{{ c.email || '—' }}<small>{{ c.phone }}</small></td>
+              <td data-label="Debe" class="num">{{ money(c.balance) }}</td>
+              <td data-label="Vencido" class="num"><span [class.late]="c.overdue > 0">{{ money(c.overdue) }}</span></td>
+              <td class="c-wide"><div class="col-actions">
+                <button type="button" class="btn btn-outline-primary btn-sm" *ngIf="c.open" (click)="seeReceivables(c)">Ver cobros</button>
+                <ng-container *ngIf="canEdit">
+                  <button type="button" class="btn btn-primary btn-sm" *ngIf="c.active" (click)="newReceivable(c.id)">Cobrar</button>
+                  <button type="button" class="btn btn-outline-secondary btn-sm" (click)="editCustomer(c)">Editar</button>
+                  <button type="button" class="btn btn-outline-secondary btn-sm" *ngIf="!c.open" [disabled]="busy" (click)="setActive(c, !c.active)">{{ c.active ? 'Archivar' : 'Reactivar' }}</button>
+                </ng-container>
+              </div></td>
+            </tr>
+            <tr *ngIf="!shownCustomers.length"><td colspan="5">{{ customers.length ? 'Ningún cliente coincide con la búsqueda.' : 'Aún no tienes clientes registrados.' }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ═══ Configuración ═══ -->
+    <section *ngIf="tab === 'configuracion'" class="acc-panel">
+      <div class="acc-plan" *ngIf="status?.plan as p">
+        <div class="acc-plan-head"><strong>{{ p.packageName || 'Tu plan' }}</strong><small>Consumo</small></div>
+        <div class="acc-meter">
+          <span>Clientes activos</span>
+          <div class="bar"><i [style.width.%]="pct(p.usage?.customers, p.limits.customers)" [class.full]="pct(p.usage?.customers, p.limits.customers) >= 100"></i></div>
+          <b>{{ p.usage?.customers || 0 }}{{ p.limits.customers === null ? '' : ' de ' + p.limits.customers }}</b>
+        </div>
+        <div class="acc-meter">
+          <span>Cobros de este mes</span>
+          <div class="bar"><i [style.width.%]="pct(p.usage?.charges, p.limits.charges)" [class.full]="pct(p.usage?.charges, p.limits.charges) >= 100"></i></div>
+          <b>{{ p.usage?.charges || 0 }}{{ p.limits.charges === null ? '' : ' de ' + p.limits.charges }}</b>
+        </div>
+      </div>
+
+      <form class="acc-form" (ngSubmit)="saveSettings()">
+        <strong>Plazo e intereses de mora</strong>
+        <div class="acc-row">
+          <label>Plazo para pagar (días) <input type="number" name="termDays" min="0" max="365" step="1" [(ngModel)]="settingsForm.termDays" [disabled]="!canEdit"></label>
+          <label>Mora mensual (%) <input type="number" name="rate" min="0" max="3" step="0.01" [(ngModel)]="settingsForm.lateInterestRate" [disabled]="!canEdit"></label>
+          <label>Días de gracia <input type="number" name="grace" min="0" max="365" step="1" [(ngModel)]="settingsForm.graceDays" [disabled]="!canEdit"></label>
+        </div>
+        <small class="acc-muted">Con 0 % no se cobra mora. La tasa no puede pasar el máximo legal (usura) que certifica cada mes la Superintendencia Financiera. Si la cambias, también se recalcula la mora de los cobros que ya están vencidos.</small>
+        <div class="acc-row" *ngIf="canEdit"><button type="submit" class="btn btn-primary btn-sm" [disabled]="busy">Guardar</button></div>
+      </form>
+    </section>
+  </ng-container>
+  </div>
+</div>
+</div>

@@ -1,0 +1,17 @@
+/* Lo propio de Cobranza; el marco, las tablas y los formularios vienen de contabilidad.component.css */
+.st-PENDIENTE { background: #ffc107; color: #212529; }
+.st-PARCIAL { background: #0dcaf0; color: #212529; }
+.st-PAGADA { background: #198754; color: #fff; }
+.st-ANULADA { background: #6c757d; color: #fff; }
+.st-VENCIDO { background: #dc3545; color: #fff; }
+.late { color: #b91c1c !important; font-weight: 600; }
+tr.archivado td { color: #94a3b8; }
+tr.anulado-pago td { color: #94a3b8; text-decoration: line-through; }
+tr.anulado-pago td.c-note { text-decoration: none; }
+.col-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; justify-content: flex-end; }
+.col-aging { display: flex; flex-wrap: wrap; gap: 0.35rem 1.1rem; margin: 0; font-size: 0.85rem; color: #475569; }
+.col-aging b { color: #0f172a; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) {
+  app-cobranza-novedades { display: block; padding: 0.5rem 0.5rem 0; }
+  .col-actions { justify-content: flex-start; }
+}

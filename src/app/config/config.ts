@@ -12,6 +12,7 @@ export const ROOT_INVOICES = 'invoices'; // Nueva ruta para Facturas
 export const ROOT_CONTRACTS = 'contracts'; // Nueva ruta para Contratos
 export const ROOT_REPORTES = 'reportes'; // Nueva ruta para Reportes
 export const ROOT_MIS_COMISIONES = 'mis-comisiones'; // Portal del socio comercial (socioComercial)
+export const ROOT_COBRANZA = 'cobranza'; // Cobranza de la empresa que contrató FactoNet (empresaFactonet; contadorFactonet consulta)
 export const ROOT_CONTABILIDAD = 'contabilidad'; // Contabilidad (adminFactonet: la de CycloNet; empresaFactonet/contadorFactonet: la de su empresa)
 
 //Rutas de administración de la aplicación
