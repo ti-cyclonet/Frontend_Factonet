@@ -151,7 +151,7 @@
   .acc-cards td small { overflow-wrap: anywhere; }
   .acc-cards td[colspan] { grid-column: 1 / -1; }
   .acc-cards tr:has(td[colspan]) { border-style: dashed; }
-  .acc-panel > .acc-table-wrap .acc-cards tr > td, .acc-panel > .acc-table-wrap .acc-cards tbody tr:hover > td { background: transparent; box-shadow: none; }
+  .acc-panel > div:not(.acc-form) .acc-cards tr:nth-child(odd) > td, .acc-panel > .acc-table-wrap .acc-cards tr > td, .acc-panel > .acc-table-wrap .acc-cards tbody tr:hover > td { background: transparent; box-shadow: none; }
   .acc-list tr.sel { border-color: #1565c0; box-shadow: 0 0 0 1px #1565c0; }
   .acc-panel > .acc-table-wrap .acc-list tr.sel > td { background: transparent; }
 
